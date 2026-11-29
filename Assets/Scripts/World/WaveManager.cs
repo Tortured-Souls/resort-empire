@@ -71,7 +71,7 @@ namespace ResortEmpire.World
             _ship = _world != null ? _world.CruiseShip : null;
             if (_ship != null && guestPrefab != null && buildingSystem != null)
             {
-                buildingSystem.SetUpgradesAllowed(AllowsUpgrades(_state));
+                buildingSystem.SetWaveState(_state);
                 return;
             }
 
@@ -93,7 +93,7 @@ namespace ResortEmpire.World
         /// </summary>
         public bool StartWave()
         {
-            if (_state != WaveState.AwaitingWave) return false;
+            if (!WaveRules.Allows(_state, WaveAction.StartWave)) return false;
 
             CollectServices();
             _wave++;
@@ -252,15 +252,11 @@ namespace ResortEmpire.World
             _guests.Clear();
         }
 
-        // WR6: no upgrades during a wave; plots and upgrades are for the time between waves.
-        private static bool AllowsUpgrades(WaveState state) =>
-            state is WaveState.AwaitingWave or WaveState.Upgrade;
-
         private void SetState(WaveState next)
         {
             var previous = _state;
             _state = next;
-            buildingSystem.SetUpgradesAllowed(AllowsUpgrades(next));
+            buildingSystem.SetWaveState(next);
             StateChanged?.Invoke(previous, next);
         }
     }
