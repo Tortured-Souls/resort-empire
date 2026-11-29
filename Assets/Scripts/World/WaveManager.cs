@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ResortEmpire.NPC;
+using ResortEmpire.UI;
 using UnityEngine;
 
 namespace ResortEmpire.World
@@ -32,6 +33,7 @@ namespace ResortEmpire.World
         private int _wave;
         private float _arrivalElapsed;
         private bool _arrivalOpen;
+        private NeedQueueMonitor _queues;
 
         /// <summary>Raised with the previous and the new state.</summary>
         public event Action<WaveState, WaveState> StateChanged;
@@ -46,6 +48,31 @@ namespace ResortEmpire.World
 
         /// <summary>Guests of the current wave that have already disembarked.</summary>
         public IReadOnlyList<CasualTourist> Guests => _guests;
+
+        /// <summary>Raised when the queue state of a need changes; "Ok" again when a wave starts or ends.</summary>
+        public event Action<NeedType, QueueState> QueueStateChanged;
+
+        /// <summary>Queue state of <paramref name="need"/> in the running wave, "Ok" outside a wave.</summary>
+        public QueueState QueueStateOf(NeedType need) => Queues.StateOf(need);
+
+        /// <summary>Guests waiting in the queues of <paramref name="need"/>, not counting those inside.</summary>
+        public int QueueLengthOf(NeedType need) => Queues.WaitingFor(need);
+
+        private NeedQueueMonitor Queues
+        {
+            get
+            {
+                if (_queues != null) return _queues;
+                _queues = new NeedQueueMonitor(Notifications.Show);
+                _queues.StateChanged += (need, state) => QueueStateChanged?.Invoke(need, state);
+                // Queues only matter during a wave; back to "Ok" once the resort awaits the next one.
+                StateChanged += (_, next) =>
+                {
+                    if (next == WaveState.AwaitingWave) _queues.Reset();
+                };
+                return _queues;
+            }
+        }
 
         private void Start()
         {
@@ -78,6 +105,7 @@ namespace ResortEmpire.World
             if (_state != WaveState.AwaitingWave) return false;
 
             CollectServices();
+            Queues.Reset();
             _wave++;
             _arrivalElapsed = 0f;
             SetState(WaveState.WaveIncoming);
@@ -99,6 +127,7 @@ namespace ResortEmpire.World
                     break;
 
                 case WaveState.WaveActive:
+                    Queues.Tick(_buildings, Time.deltaTime);
                     if (_arrivalOpen) TickArrival(Time.deltaTime);
                     else if (AllGuestsServed()) FinishWave();
                     break;
