@@ -23,6 +23,9 @@ namespace ResortEmpire.World
         /// <summary>Footprint of the spot in world units.</summary>
         public Vector2 Size => size;
 
+        /// <summary>Footprint as a rectangle in world space. Guests walk around it.</summary>
+        public Rect Footprint => new((Vector2)transform.position - size * 0.5f, size);
+
         /// <summary>True when a building stands on this spot.</summary>
         public bool IsOccupied => _building != null;
 
