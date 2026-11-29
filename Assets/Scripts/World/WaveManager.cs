@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using ResortEmpire.NPC;
+using ResortEmpire.UI;
 using UnityEngine;
 
 namespace ResortEmpire.World
@@ -24,14 +25,20 @@ namespace ResortEmpire.World
         [SerializeField, Range(45f, 180f)] private float waveTimer = 90f;
         [Tooltip("Length of WAVE_INCOMING: the cruise ship's arrival animation.")]
         [SerializeField, Range(2f, 4f)] private float incomingSeconds = 3f;
+        [Tooltip("Satisfaction model that rates the wave; the rating sets the rewards (§4.4, §4.8).")]
+        [SerializeField] private SatisfactionSettings satisfaction = SatisfactionSettings.Default;
 
         private readonly List<CasualTourist> _guests = new();
         private readonly List<Building> _buildings = new();
         private readonly HashSet<NeedType> _servedNeeds = new();
         private readonly List<NeedType> _guestNeeds = new();
+        private readonly List<Need> _waveNeeds = new();
         private WaveState _state = WaveState.AwaitingWave;
         private GameWorldController _world;
         private CruiseShip _ship;
+        private CoinWallet _coinWallet;
+        private EnergyWallet _energyWallet;
+        private WaveReport _report;
         private int _wave;
         private float _arrivalElapsed;
         private bool _arrivalOpen;
@@ -40,8 +47,8 @@ namespace ResortEmpire.World
         public event Action<WaveState, WaveState> StateChanged;
 
         /// <summary>
-        /// Raised on entering WAVE_COMPLETE. The wave report (S4) shows the result of
-        /// <see cref="Wave"/> and calls <see cref="ClaimRewards"/>.
+        /// Raised on entering WAVE_COMPLETE. The wave report (S4) shows <see cref="Report"/> and
+        /// calls <see cref="ClaimRewards"/>.
         /// </summary>
         public event Action WaveCompleted;
 
@@ -64,6 +71,12 @@ namespace ResortEmpire.World
         /// are claimed, so the wave report can still read the waiting history of their needs.
         /// </summary>
         public IReadOnlyList<CasualTourist> Guests => _guests;
+
+        /// <summary>
+        /// Result of the last resolved wave: its satisfaction, rating and the coins and Energy
+        /// paid out on <see cref="ClaimRewards"/>. Null before the first wave is resolved.
+        /// </summary>
+        public WaveReport Report => _report;
 
         private void Start()
         {
@@ -103,13 +116,15 @@ namespace ResortEmpire.World
         }
 
         /// <summary>
-        /// Player action from WAVE_COMPLETE (<c>Claim Rewards</c>): the guests of the wave leave,
-        /// the wave ends and the upgrade suggestion follows. Returns false in any other state.
+        /// Player action from WAVE_COMPLETE (<c>Claim Rewards</c>): pays out the coins and Energy of
+        /// <see cref="Report"/>, the guests of the wave leave, the wave ends and the upgrade
+        /// suggestion follows. Returns false in any other state.
         /// </summary>
         public bool ClaimRewards()
         {
             if (_state != WaveState.WaveComplete) return false;
 
+            PayOut(_report);
             RemoveGuests();
             // The wave counts as completed only once its rewards are claimed, so a game closed on
             // the report replays it. It also opens the area unlock (S9) for UPGRADE.
@@ -236,10 +251,47 @@ namespace ResortEmpire.World
 
         private void ResolveWave()
         {
+            _report = CreateReport();
             SetState(WaveState.WaveComplete);
             // Until the wave report (SCRUM-172) listens, there is nothing to show before claiming.
             if (WaveCompleted != null) WaveCompleted.Invoke();
             else ClaimRewards();
+        }
+
+        // Rating and rewards of the wave (build document §4.4, §4.6, §4.8). Every guest has been
+        // served, so the units of the wave are all the needs its guests carried.
+        private WaveReport CreateReport()
+        {
+            _waveNeeds.Clear();
+            foreach (var guest in _guests)
+            {
+                if (guest != null) _waveNeeds.AddRange(guest.Needs.Needs);
+            }
+
+            var report = new WaveReport
+            {
+                Wave = _wave,
+                Satisfaction = WaveSatisfaction.Calculate(_waveNeeds, satisfaction)
+            };
+            report.CoinsEarned = CoinWallet.RewardForWave(_waveNeeds.Count, report.Stars, report.IsPerfect);
+            report.EnergyEarned = EnergyWallet.RewardForStars(report.Stars);
+            return report;
+        }
+
+        private void PayOut(WaveReport report)
+        {
+            if (report == null) return;
+
+            // The wallets live on the HUD, which may add the Energy wallet itself, so they are
+            // looked up when first needed.
+            if (_coinWallet == null) _coinWallet = FindAnyObjectByType<CoinWallet>();
+            if (_energyWallet == null) _energyWallet = FindAnyObjectByType<EnergyWallet>();
+
+            if (_coinWallet != null) _coinWallet.AddCoins(report.CoinsEarned);
+            else Debug.LogWarning($"No {nameof(CoinWallet)} in the scene, {report.CoinsEarned} coins of wave {report.Wave} are lost.", this);
+
+            if (_energyWallet != null) _energyWallet.AddEnergy(report.EnergyEarned);
+            else Debug.LogWarning($"No {nameof(EnergyWallet)} in the scene, {report.EnergyEarned} Energy of wave {report.Wave} is lost.", this);
         }
 
         private void RemoveGuests()
