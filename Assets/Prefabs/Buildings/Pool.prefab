@@ -119,7 +119,6 @@ MonoBehaviour:
   workerFigure: {fileID: 3326428571773371255}
   queueStep: {x: -0.3, y: -0.2}
   pivots: []
-  standingOnly: 0
 --- !u!1 &9077940635231115485
 GameObject:
   m_ObjectHideFlags: 0

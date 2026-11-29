@@ -108,11 +108,11 @@ namespace ResortEmpire.NPC
                 case NpcState.WalkingToSeat:
                     need.Wait(deltaTime);
                     // Without a pivot the guest walks in through the entrance and stays out of sight.
-                    bool shown = _target.TryGetPivot(gameObject, out Vector3 pivot);
+                    bool shown = _target.TryGetPivot(gameObject, out Vector3 pivot, out bool standing);
                     if (MoveTo(pivot, deltaTime))
                     {
                         _state.SetState(NpcState.UsingBuilding);
-                        if (_target.StandingOnly) ShowStanding();
+                        if (standing) ShowStanding();
                         else _renderer.sprite = seatedSprite;
                         _renderer.enabled = shown;
                     }
