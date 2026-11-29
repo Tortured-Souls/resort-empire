@@ -2723,7 +2723,8 @@ MonoBehaviour:
   buildingSystem: {fileID: 779624770}
   buttonPrefab: {fileID: 98887815978150877, guid: b86b14cde7876444c97ec6a1b2975135, type: 3}
   buttonSize: {x: 190, y: 44}
-  worldOffset: {x: 0, y: 0.05}
+  sideGap: 0.05
+  heightShare: 0.3
 --- !u!114 &744083735
 MonoBehaviour:
   m_ObjectHideFlags: 0

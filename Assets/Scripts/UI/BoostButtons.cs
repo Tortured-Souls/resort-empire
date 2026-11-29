@@ -11,7 +11,9 @@ namespace ResortEmpire.UI
     /// Speed Up buttons for the Energy boost (SCRUM-168). During a wave every building shows a
     /// button below it: "Speed Up: 3 Energy" boosts it, a running boost counts down its seconds,
     /// and without enough Energy the button offers an ad instead. A building that had its boost
-    /// this wave shows no button. Lives on a screen space overlay canvas and follows the buildings.
+    /// this wave shows no button. The button sits beside the building on the side away from its
+    /// queue, so waiting guests stay visible. Lives on a screen space overlay canvas and follows
+    /// the buildings.
     /// </summary>
     public sealed class BoostButtons : MonoBehaviour
     {
@@ -19,8 +21,10 @@ namespace ResortEmpire.UI
         [SerializeField] private BuildingSystem buildingSystem;
         [SerializeField] private UIButton buttonPrefab;
         [SerializeField] private Vector2 buttonSize = new(190f, 44f);
-        [Tooltip("Offset from the bottom center of the building sprite, in world units. The button hangs below this point.")]
-        [SerializeField] private Vector2 worldOffset = new(0f, 0.05f);
+        [Tooltip("Gap between the building sprite and the button, in world units.")]
+        [SerializeField, Min(0f)] private float sideGap = 0.05f;
+        [Tooltip("Height of the button center above the bottom of the building sprite, as a share of the sprite height.")]
+        [SerializeField, Range(0f, 1f)] private float heightShare = 0.3f;
 
         private sealed class Entry
         {
@@ -72,7 +76,9 @@ namespace ResortEmpire.UI
 
             entry ??= Create(building);
             entry.Rect.gameObject.SetActive(true);
-            entry.Rect.position = _camera.WorldToScreenPoint(Anchor(building));
+            bool right = ButtonOnRight(building.QueueStep);
+            entry.Rect.pivot = new Vector2(right ? 0f : 1f, 0.5f);
+            entry.Rect.position = _camera.WorldToScreenPoint(Anchor(building, right));
 
             int seconds = offer == Offer.Boosted ? Mathf.CeilToInt(building.BoostTimeLeft) : 0;
             if (offer == entry.Shown && seconds == entry.ShownSeconds) return;
@@ -82,13 +88,21 @@ namespace ResortEmpire.UI
             entry.Button.interactable = offer != Offer.Boosted;
         }
 
-        // Bottom center of the building art, so the button does not cover the warning badge on the roof.
-        private Vector3 Anchor(Building building)
+        /// <summary>
+        /// True when the button goes to the right of the building: the queue grows from the
+        /// entrance along <paramref name="queueStep"/>, and the button takes the other side.
+        /// </summary>
+        public static bool ButtonOnRight(Vector2 queueStep) => queueStep.x <= 0f;
+
+        // Low on the side of the building art, away from the queue and the warning badge on the roof.
+        private Vector3 Anchor(Building building, bool right)
         {
             var origin = building.transform.position;
-            if (building.TryGetComponent(out SpriteRenderer body) && body.sprite != null)
-                origin = new Vector3(body.bounds.center.x, body.bounds.min.y, origin.z);
-            return origin + (Vector3)worldOffset;
+            if (!building.TryGetComponent(out SpriteRenderer body) || body.sprite == null) return origin;
+
+            var bounds = body.bounds;
+            float x = right ? bounds.max.x + sideGap : bounds.min.x - sideGap;
+            return new Vector3(x, bounds.min.y + bounds.size.y * heightShare, origin.z);
         }
 
         private Entry Create(Building building)
@@ -109,9 +123,7 @@ namespace ResortEmpire.UI
             var button = Instantiate(buttonPrefab, _layer);
             button.name = $"Boost {building.DisplayName}";
             var rect = (RectTransform)button.transform;
-            // Hang below the building so the entrance and the queue stay visible.
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
-            rect.pivot = new Vector2(0.5f, 1f);
             rect.sizeDelta = buttonSize;
 
             var label = button.GetComponentInChildren<TMP_Text>(true);

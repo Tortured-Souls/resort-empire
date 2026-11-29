@@ -107,10 +107,17 @@ namespace ResortEmpire.World
             Notifications.Show("Thanks for watching!", $"+{adEnergyReward} ⚡ Energy");
         }
 
-        // A new wave gives every building its boost back.
+        // A new wave gives every building its boost back; a paused wave stops the boost timers.
         private void OnWaveStateChanged(WaveState previous, WaveState next)
         {
             if (next == WaveState.WaveIncoming) _usedThisWave.Clear();
+
+            bool paused = next == WaveState.WavePaused;
+            if (paused == (previous == WaveState.WavePaused)) return;
+            foreach (var building in _usedThisWave)
+            {
+                if (building != null) building.SetBoostPaused(paused);
+            }
         }
     }
 }
