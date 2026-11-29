@@ -37,6 +37,9 @@ namespace ResortEmpire.NPC
             foreach (var type in types) needs.Add(new Need(type));
         }
 
+        /// <summary>Adds a request after the others, also during a visit or after it was completed.</summary>
+        public void AddNeed(NeedType type) => needs.Add(new Need(type));
+
         internal void CompleteCurrent()
         {
             var need = Current;

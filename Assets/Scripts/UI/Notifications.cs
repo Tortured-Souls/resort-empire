@@ -18,12 +18,15 @@ namespace ResortEmpire.UI
             GetToast().Show(title, message);
         }
 
-        /// <summary>Queues a slow-service alert while its building still needs attention.</summary>
+        /// <summary>
+        /// Queues an alert with a move worker button, and a use Energy button when <paramref name="boost"/>
+        /// is given, while its building still needs attention.
+        /// </summary>
         public static void ShowQueueWarning(string title, string message, Func<bool> stillRelevant,
-            Func<bool> canMove, Action move)
+            Func<bool> canMove, Action move, Func<bool> canBoost = null, Action boost = null)
         {
             if (stillRelevant())
-                GetToast().ShowQueueWarning(title, message, stillRelevant, canMove, move);
+                GetToast().ShowQueueWarning(title, message, stillRelevant, canMove, move, canBoost, boost);
         }
 
         private static NotificationToast GetToast()
