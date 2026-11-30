@@ -6153,6 +6153,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.BuildingSpot
   index: 3
   size: {x: 1.6, y: 1.6}
+  buildingOffset: {x: 0.3, y: 0.35}
 --- !u!61 &1745205961
 BoxCollider2D:
   m_ObjectHideFlags: 0
