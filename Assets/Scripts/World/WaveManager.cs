@@ -35,6 +35,8 @@ namespace ResortEmpire.World
         private int _wave;
         private float _arrivalElapsed;
         private bool _arrivalOpen;
+        private readonly System.Random _random = new();
+        private List<float> _disembarkTimes = new();
 
         /// <summary>Raised with the previous and the new state.</summary>
         public event Action<WaveState, WaveState> StateChanged;
@@ -98,6 +100,7 @@ namespace ResortEmpire.World
             CollectServices();
             _wave++;
             _arrivalElapsed = 0f;
+            _disembarkTimes = DisembarkSchedule.Create(guestsPerWave, waveTimer, _random);
             SetState(WaveState.WaveIncoming);
             return true;
         }
@@ -143,7 +146,7 @@ namespace ResortEmpire.World
                     if (!_ship.IsDocked) break;
                     _arrivalOpen = true;
                     SetState(WaveState.WaveActive);
-                    // The first guest steps off as soon as the ship docks.
+                    // The first group steps off as soon as the ship docks.
                     TickArrival(0f);
                     break;
 
@@ -179,9 +182,7 @@ namespace ResortEmpire.World
         {
             _arrivalElapsed = Mathf.Min(_arrivalElapsed + deltaTime, waveTimer);
 
-            // Guest k disembarks at k * waveTimer / guestsPerWave, so the last one is off the
-            // ship before the timer runs out.
-            while (_guests.Count < guestsPerWave && _guests.Count * waveTimer <= _arrivalElapsed * guestsPerWave)
+            while (_guests.Count < _disembarkTimes.Count && _disembarkTimes[_guests.Count] <= _arrivalElapsed)
             {
                 SpawnGuest();
             }
