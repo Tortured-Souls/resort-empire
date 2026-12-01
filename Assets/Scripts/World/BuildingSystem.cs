@@ -118,7 +118,11 @@ namespace ResortEmpire.World
             WorkersChanged?.Invoke(Workers);
         }
 
-        /// <summary>Rebuilds a saved resort: marks waves as completed and places bought plots for free.</summary>
+        /// <summary>
+        /// Rebuilds a saved resort: marks waves as completed and places bought plots for free. Each
+        /// bought building comes with its worker, as when it was bought; <see cref="RestoreWorkers"/>
+        /// then moves the workers to where the player left them.
+        /// </summary>
         /// <param name="completedWaves">Number of the last completed wave.</param>
         /// <param name="boughtPlots">Indices into <see cref="Plots"/> of the plots the player owns.</param>
         public void Restore(int completedWaves, IEnumerable<int> boughtPlots)
@@ -127,11 +131,23 @@ namespace ResortEmpire.World
             foreach (int index in boughtPlots)
             {
                 if (index < 0 || index >= plots.Count) continue;
-                if (plots[index].TryBuild(out var building)) _buildings.Add(building);
+                if (!plots[index].TryBuild(out var building)) continue;
+                AddBuilding(building);
+                building.SetWorker(true);
             }
 
             RefreshPlots();
             WorkersChanged?.Invoke(Workers);
+        }
+
+        /// <summary>Puts the workers back into the saved buildings; every other building is left without one.</summary>
+        /// <param name="staffed">Buildings that had a worker when the game was saved.</param>
+        public void RestoreWorkers(ICollection<Building> staffed)
+        {
+            foreach (var building in _buildings) building.SetWorker(staffed.Contains(building));
+
+            WorkersChanged?.Invoke(Workers);
+            if (workerPanel != null) workerPanel.Refresh();
         }
 
         /// <summary>Called by the wave manager when <paramref name="wave"/> (1-based) is finished.</summary>

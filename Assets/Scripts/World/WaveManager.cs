@@ -88,6 +88,98 @@ namespace ResortEmpire.World
         }
 
         /// <summary>
+        /// Records the running wave for the save: phase, arrival timer, guests and the queues and
+        /// visitor slots of the buildings. A paused wave is recorded as active, so it continues
+        /// right away when the game is opened again.
+        /// </summary>
+        /// <returns>The snapshot; its state is AWAITING_WAVE between waves.</returns>
+        public WaveSnapshot Capture()
+        {
+            var snapshot = new WaveSnapshot
+            {
+                wave = _wave,
+                state = _state == WaveState.WavePaused ? WaveState.WaveActive : _state,
+                arrivalElapsed = _arrivalElapsed,
+                arrivalOpen = _arrivalOpen
+            };
+            if (!snapshot.HasWave || _world == null) return snapshot;
+
+            var guestIndex = new Dictionary<GameObject, int>();
+            foreach (var guest in _guests)
+            {
+                if (guest == null) continue;
+                guestIndex[guest.gameObject] = snapshot.guests.Count;
+                snapshot.guests.Add(new GuestSnapshot
+                {
+                    position = guest.transform.position,
+                    state = guest.StateMachine.Current,
+                    targetSpot = _world.SpotIndexOf(guest.Target),
+                    serviceProgress = guest.ServiceProgress,
+                    needs = new List<Need>(guest.Needs.Needs)
+                });
+            }
+
+            foreach (var building in _buildings)
+            {
+                if (building == null) continue;
+                var occupancy = new BuildingOccupancy { spotIndex = _world.SpotIndexOf(building) };
+                foreach (var visitor in building.QueuedVisitors) occupancy.queue.Add(IndexOf(visitor, guestIndex));
+                foreach (var visitor in building.VisitorSlots) occupancy.visitorSlots.Add(IndexOf(visitor, guestIndex));
+                snapshot.buildings.Add(occupancy);
+            }
+
+            return snapshot;
+        }
+
+        /// <summary>
+        /// Continues the wave the game was closed in, right where it stopped. Call after the
+        /// buildings are restored. A snapshot without a wave only sets the wave count.
+        /// </summary>
+        /// <param name="snapshot">The saved wave.</param>
+        /// <param name="completedWaves">Number of the last completed wave.</param>
+        public void Restore(WaveSnapshot snapshot, int completedWaves)
+        {
+            if (snapshot == null || !snapshot.HasWave || !enabled)
+            {
+                ResumeFrom(completedWaves);
+                return;
+            }
+
+            RemoveGuests();
+            CollectServices();
+            _wave = snapshot.wave;
+            _arrivalElapsed = snapshot.arrivalElapsed;
+            _arrivalOpen = snapshot.arrivalOpen;
+
+            var guestObjects = new List<GameObject>();
+            foreach (var saved in snapshot.guests)
+            {
+                var guest = Instantiate(guestPrefab, saved.position, Quaternion.identity, guestContainer);
+                guest.Needs.Restore(saved.needs);
+                _guests.Add(guest);
+                guestObjects.Add(guest.gameObject);
+            }
+
+            foreach (var occupancy in snapshot.buildings)
+            {
+                var building = _world.FindBuilding(occupancy.spotIndex);
+                if (building == null) continue;
+                building.RestoreOccupants(GuestsAt(occupancy.queue, guestObjects), GuestsAt(occupancy.visitorSlots, guestObjects));
+            }
+
+            for (int i = 0; i < snapshot.guests.Count; i++)
+            {
+                var saved = snapshot.guests[i];
+                _guests[i].RestoreVisit(_buildings, saved.position, saved.state, _world.FindBuilding(saved.targetSpot), saved.serviceProgress);
+            }
+
+            if (_arrivalOpen && snapshot.state == WaveState.WaveActive) _ship.Dock();
+            SetState(snapshot.state);
+            if (snapshot.state == WaveState.WaveComplete) OfferRewards();
+            else if (snapshot.state == WaveState.Upgrade) OfferUpgrade();
+        }
+
+        /// <summary>
         /// Player action from AWAITING_WAVE: the cruise ship sails in with the next wave of guests.
         /// Returns false in any other state.
         /// </summary>
@@ -115,9 +207,7 @@ namespace ResortEmpire.World
             // the report replays it. It also opens the area unlock (S9) for UPGRADE.
             buildingSystem.CompleteWave(_wave);
             SetState(WaveState.Upgrade);
-            // Until the upgrade suggestion (SCRUM-154) listens, there is nothing to upgrade or skip.
-            if (UpgradeOffered != null) UpgradeOffered.Invoke();
-            else FinishUpgrade();
+            OfferUpgrade();
             return true;
         }
 
@@ -237,9 +327,31 @@ namespace ResortEmpire.World
         private void ResolveWave()
         {
             SetState(WaveState.WaveComplete);
-            // Until the wave report (SCRUM-172) listens, there is nothing to show before claiming.
+            OfferRewards();
+        }
+
+        // Until the wave report (SCRUM-172) listens, there is nothing to show before claiming.
+        private void OfferRewards()
+        {
             if (WaveCompleted != null) WaveCompleted.Invoke();
             else ClaimRewards();
+        }
+
+        // Until the upgrade suggestion (SCRUM-154) listens, there is nothing to upgrade or skip.
+        private void OfferUpgrade()
+        {
+            if (UpgradeOffered != null) UpgradeOffered.Invoke();
+            else FinishUpgrade();
+        }
+
+        private static int IndexOf(GameObject visitor, Dictionary<GameObject, int> guestIndex) =>
+            visitor != null && guestIndex.TryGetValue(visitor, out int index) ? index : WaveSnapshot.NoSpot;
+
+        private static List<GameObject> GuestsAt(List<int> indices, List<GameObject> guests)
+        {
+            var result = new List<GameObject>(indices.Count);
+            foreach (int index in indices) result.Add(index >= 0 && index < guests.Count ? guests[index] : null);
+            return result;
         }
 
         private void RemoveGuests()
