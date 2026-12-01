@@ -2979,6 +2979,8 @@ MonoBehaviour:
   startingBuildings:
   - spot: {fileID: 1165166380}
     prefab: {fileID: 206979089057407325, guid: 16b33cd4f6f471046be053a3fe29b947, type: 3}
+  - spot: {fileID: 397018839}
+    prefab: {fileID: 8758426806482803162, guid: 229be7e65b6ddbf6e5adbb9863f2aa06, type: 3}
   - spot: {fileID: 677807671}
     prefab: {fileID: 6906251219460477240, guid: c68c6e11bffb6a143af289ebc92c35e1, type: 3}
   plots:
