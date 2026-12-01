@@ -16,6 +16,8 @@ namespace ResortEmpire.NPC
     [Serializable]
     public sealed class Need
     {
+        private const string OceanViewName = "Ocean View";
+
         [SerializeField] private NeedType type;
         [SerializeField] private float waitingSeconds;
         [SerializeField] private bool isCompleted;
@@ -45,6 +47,11 @@ namespace ResortEmpire.NPC
             NeedType.OceanView => 7,
             _ => 1
         };
+
+        /// <summary>Name of <paramref name="type"/> shown to the player, e.g. "Ocean View".</summary>
+        /// <param name="type">Need to name.</param>
+        /// <returns>The player-facing name.</returns>
+        public static string DisplayName(NeedType type) => type == NeedType.OceanView ? OceanViewName : type.ToString();
 
         internal void Wait(float deltaTime) => waitingSeconds += deltaTime;
         internal void Complete() => isCompleted = true;

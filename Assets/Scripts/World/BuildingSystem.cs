@@ -49,6 +49,12 @@ namespace ResortEmpire.World
         /// <summary>Raised with the new worker count.</summary>
         public event Action<int> WorkersChanged;
 
+        /// <summary>
+        /// Raised after the player finished the wave that opens <see cref="BuildingPlot"/> for sale,
+        /// once per plot. Not raised when a saved game is restored.
+        /// </summary>
+        public event Action<BuildingPlot> PlotUnlocked;
+
         /// <summary>All buildings the player owns.</summary>
         public IReadOnlyList<Building> Buildings => _buildings;
 
@@ -139,8 +145,13 @@ namespace ResortEmpire.World
         {
             if (wave <= _completedWaves) return;
 
+            int previousWaves = _completedWaves;
             _completedWaves = wave;
             RefreshPlots();
+            foreach (var plot in plots)
+            {
+                if (plot.UnlockAfterWave > previousWaves && plot.UnlockAfterWave <= wave && plot.IsForSale) PlotUnlocked?.Invoke(plot);
+            }
         }
 
         /// <summary>Called by the wave manager when entering or leaving AWAITING_WAVE or UPGRADE.</summary>
