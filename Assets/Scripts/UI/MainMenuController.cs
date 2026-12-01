@@ -5,8 +5,8 @@ namespace ResortEmpire.UI
 {
     public sealed class MainMenuController : MonoBehaviour
     {
-        [SerializeField] private string gameWorldScene = "GameWorld";
-        [SerializeField] private string settingsScene = "Settings";
+        [SerializeField] private string gameWorldScene = SceneNames.GameWorld;
+        [SerializeField] private string settingsScene = SceneNames.Settings;
 
         /// <summary>Loads the game world scene, continuing the saved game when there is one.</summary>
         public void PlayGame()

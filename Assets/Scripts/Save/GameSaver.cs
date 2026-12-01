@@ -113,7 +113,8 @@ namespace ResortEmpire.Save
             return data;
         }
 
-        private void Save()
+        /// <summary>Writes the current game to the local save right away, e.g. before leaving the scene.</summary>
+        public void Save()
         {
             if (!enabled || buildingSystem == null || waveManager == null) return;
             _secondsSinceSave = 0f;
