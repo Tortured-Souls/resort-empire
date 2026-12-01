@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using ResortEmpire.UI;
 using ResortEmpire.World;
 using UnityEngine;
@@ -27,6 +28,8 @@ namespace ResortEmpire.Save
             _coinWallet = FindAnyObjectByType<CoinWallet>();
             _gemWallet = FindAnyObjectByType<GemWallet>();
             _energyWallet = FindAnyObjectByType<EnergyWallet>();
+            // Created right away, so coins spent before the first save already raise it.
+            ResortValue.Of(_coinWallet);
 
             if (buildingSystem == null || waveManager == null)
             {
@@ -83,6 +86,26 @@ namespace ResortEmpire.Save
                     if (!building.TryUpgrade()) break;
                 }
             }
+
+            var resortValue = ResortValue.Of(_coinWallet);
+            if (resortValue != null)
+                resortValue.SetValue(data.resortValue > 0 ? data.resortValue : ResortValue.FromSpentCoins(SpentCoins(data)));
+        }
+
+        // Coins a save without Resort Value had spent: its bought plots and the upgrades of its buildings.
+        private IEnumerable<int> SpentCoins(SaveData data)
+        {
+            var plots = buildingSystem.Plots;
+            foreach (int index in data.boughtPlots)
+            {
+                if (index >= 0 && index < plots.Count) yield return plots[index].Price;
+            }
+
+            foreach (var saved in data.buildings)
+            {
+                var building = FindBuilding(saved.spotIndex);
+                if (building != null) yield return building.SpentOnUpgrades;
+            }
         }
 
         private SaveData Capture()
@@ -94,6 +117,9 @@ namespace ResortEmpire.Save
                 energy = _energyWallet != null ? _energyWallet.Balance : 0,
                 completedWaves = buildingSystem.CompletedWaves
             };
+
+            var resortValue = ResortValue.Of(_coinWallet);
+            if (resortValue != null) data.resortValue = resortValue.Value;
 
             var plots = buildingSystem.Plots;
             for (int i = 0; i < plots.Count; i++)
