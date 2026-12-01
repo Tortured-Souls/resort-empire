@@ -24,14 +24,18 @@ namespace ResortEmpire.World
         [SerializeField, Range(45f, 180f)] private float waveTimer = 90f;
         [Tooltip("Length of WAVE_INCOMING: the cruise ship's arrival animation.")]
         [SerializeField, Range(2f, 4f)] private float incomingSeconds = 3f;
+        [Tooltip("Satisfaction model that rates the wave; the rating sets the rewards (§4.4, §4.8).")]
+        [SerializeField] private SatisfactionSettings satisfaction = SatisfactionSettings.Default;
 
         private readonly List<CasualTourist> _guests = new();
         private readonly List<Building> _buildings = new();
         private readonly HashSet<NeedType> _servedNeeds = new();
         private readonly List<NeedType> _guestNeeds = new();
+        private readonly List<Need> _waveNeeds = new();
         private WaveState _state = WaveState.AwaitingWave;
         private GameWorldController _world;
         private CruiseShip _ship;
+        private WaveReport _report;
         private int _wave;
         private float _arrivalElapsed;
         private bool _arrivalOpen;
@@ -40,8 +44,8 @@ namespace ResortEmpire.World
         public event Action<WaveState, WaveState> StateChanged;
 
         /// <summary>
-        /// Raised on entering WAVE_COMPLETE. The wave report (S4) shows the result of
-        /// <see cref="Wave"/> and calls <see cref="ClaimRewards"/>.
+        /// Raised on entering WAVE_COMPLETE. The wave report (S4) shows <see cref="Report"/> and
+        /// calls <see cref="ClaimRewards"/>.
         /// </summary>
         public event Action WaveCompleted;
 
@@ -64,6 +68,12 @@ namespace ResortEmpire.World
         /// are claimed, so the wave report can still read the waiting history of their needs.
         /// </summary>
         public IReadOnlyList<CasualTourist> Guests => _guests;
+
+        /// <summary>
+        /// Result of the last resolved wave: guests served, satisfaction, stars and the breakdown
+        /// per need. Null before the first wave is resolved.
+        /// </summary>
+        public WaveReport Report => _report;
 
         private void Start()
         {
@@ -236,10 +246,26 @@ namespace ResortEmpire.World
 
         private void ResolveWave()
         {
+            _report = CreateReport();
             SetState(WaveState.WaveComplete);
-            // Until the wave report (SCRUM-172) listens, there is nothing to show before claiming.
             if (WaveCompleted != null) WaveCompleted.Invoke();
             else ClaimRewards();
+        }
+
+        private WaveReport CreateReport()
+        {
+            _waveNeeds.Clear();
+            int guestsTotal = 0;
+            int guestsServed = 0;
+            foreach (var guest in _guests)
+            {
+                if (guest == null) continue;
+                guestsTotal++;
+                if (guest.StateMachine.Is(NpcState.Completed)) guestsServed++;
+                _waveNeeds.AddRange(guest.Needs.Needs);
+            }
+
+            return WaveReportBuilder.Create(_wave, guestsServed, guestsTotal, _waveNeeds, satisfaction);
         }
 
         private void RemoveGuests()
