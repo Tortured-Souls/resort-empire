@@ -31,6 +31,13 @@ namespace ResortEmpire.World
 
         private readonly List<Building> _buildings = new();
         private readonly Dictionary<Building, int> _suggestedLevel = new();
+        private readonly Dictionary<Building, float> _slowServiceShownAt = new();
+
+        /// <summary>
+        /// Seconds before the slow service toast of the same building may show again. A queue that
+        /// goes 3, 2, 3 would otherwise repeat it every few seconds; the badge still shows at once (SCRUM-165).
+        /// </summary>
+        public const float SlowServiceToastCooldown = 20f;
         private int _completedWaves;
         private bool _upgradesAllowed = true;
 
@@ -201,6 +208,8 @@ namespace ResortEmpire.World
 
         private void OnQueueWarningStarted(Building building)
         {
+            if (!SlowServiceToastDue(building, Time.time)) return;
+
             int episode = building.QueueEpisode;
             Notifications.ShowQueueWarning($"{building.DisplayName}: slow service",
                 $"At least {Building.QueueWarningThreshold} guests are waiting.",
@@ -208,6 +217,16 @@ namespace ResortEmpire.World
                     && building.NeedsQueueWarning && building.QueueEpisode == episode,
                 HasWorkerToMove,
                 () => MoveRandomWorkerTo(building));
+        }
+
+        // True when the slow service toast of building may show now; remembers the time if so.
+        private bool SlowServiceToastDue(Building building, float now)
+        {
+            if (_slowServiceShownAt.TryGetValue(building, out float shownAt) && now - shownAt < SlowServiceToastCooldown)
+                return false;
+
+            _slowServiceShownAt[building] = now;
+            return true;
         }
 
         private bool HasWorkerToMove()
