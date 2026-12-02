@@ -7,36 +7,74 @@ using UnityEngine;
 namespace ResortEmpire.World
 {
     /// <summary>
-    /// Runs the wave loop: in AWAITING_WAVE the player presses <c>Start Wave</c>, the cruise ship
-    /// sails in (WAVE_INCOMING), its guests disembark and the wave runs until every guest is
-    /// served (WAVE_ACTIVE), then the resort awaits the next wave. Reports AWAITING_WAVE and
-    /// finished waves to the <see cref="BuildingSystem"/>.
+    /// Runs the wave loop (build document §4.3): in AWAITING_WAVE the player presses
+    /// <c>Start Wave</c>, the cruise ship sails in (WAVE_INCOMING), its guests disembark and the
+    /// wave runs until every guest is served (WAVE_ACTIVE). After WAVE_RESOLVING, WAVE_COMPLETE
+    /// waits for the player to claim the rewards, which ends the wave, and UPGRADE for them to
+    /// upgrade or skip; then the resort awaits the next wave. An active wave pauses while the app
+    /// is in the background (WAVE_PAUSED). Reports completed waves and the states that allow
+    /// upgrades to the <see cref="BuildingSystem"/>.
     /// </summary>
     public sealed class WaveManager : MonoBehaviour
     {
         [SerializeField] private CasualTourist guestPrefab;
         [SerializeField] private Transform guestContainer;
         [SerializeField] private BuildingSystem buildingSystem;
-        [SerializeField, Min(1)] private int guestsPerWave = 12;
+        [Tooltip("demand_growth_per_wave: how much each wave after the last one of the wave table grows.")]
+        [SerializeField, Range(0.1f, 0.5f)] private float demandGrowthPerWave = 0.25f;
         [Tooltip("wave_timer: how long guests keep arriving. It closes the arrival, never the wave (WR3).")]
         [SerializeField, Range(45f, 180f)] private float waveTimer = 90f;
         [Tooltip("Length of WAVE_INCOMING: the cruise ship's arrival animation.")]
         [SerializeField, Range(2f, 4f)] private float incomingSeconds = 3f;
+        [Tooltip("Satisfaction model that rates the wave; the rating sets the rewards (§4.4, §4.8).")]
+        [SerializeField] private SatisfactionSettings satisfaction = SatisfactionSettings.Default;
+
+        // Wave table of the build document (§4.8). Each row holds the guests on the ship, then the units
+        // of each need in NeedType order (Rooms, Drinks, Food, Relax, Ocean View). A guest carries about two needs.
+        private static readonly int[][] WaveTable =
+        {
+            new[] { 12, 8, 8, 6, 0, 0 },
+            new[] { 18, 12, 16, 10, 0, 0 },
+            new[] { 24, 16, 18, 14, 0, 0 },
+            new[] { 26, 16, 18, 14, 8, 0 },
+            new[] { 34, 20, 22, 18, 16, 0 },
+            new[] { 40, 25, 28, 22, 20, 0 },
+            new[] { 42, 25, 28, 22, 20, 10 },
+            new[] { 52, 31, 35, 28, 25, 16 }
+        };
 
         private readonly List<CasualTourist> _guests = new();
         private readonly List<Building> _buildings = new();
         private readonly HashSet<NeedType> _servedNeeds = new();
         private readonly List<NeedType> _guestNeeds = new();
+        private readonly int[] _needUnits = new int[WaveTable[0].Length - 1];
+        private readonly List<Need> _waveNeeds = new();
         private WaveState _state = WaveState.AwaitingWave;
         private GameWorldController _world;
         private CruiseShip _ship;
+        private CoinWallet _coinWallet;
+        private EnergyWallet _energyWallet;
+        private WaveReport _report;
         private int _wave;
+        private int _waveGuests;
         private float _arrivalElapsed;
         private bool _arrivalOpen;
         private NeedQueueMonitor _queues;
 
         /// <summary>Raised with the previous and the new state.</summary>
         public event Action<WaveState, WaveState> StateChanged;
+
+        /// <summary>
+        /// Raised on entering WAVE_COMPLETE. The wave report (S4) shows <see cref="Report"/> and
+        /// calls <see cref="ClaimRewards"/>.
+        /// </summary>
+        public event Action WaveCompleted;
+
+        /// <summary>
+        /// Raised on entering UPGRADE. The upgrade suggestion (S5) calls <see cref="FinishUpgrade"/>
+        /// after <c>Upgrade Now</c> or <c>Later</c>.
+        /// </summary>
+        public event Action UpgradeOffered;
 
         public WaveState State => _state;
 
@@ -46,8 +84,17 @@ namespace ResortEmpire.World
         /// <summary>True during the first phase of WAVE_ACTIVE, while guests still disembark.</summary>
         public bool IsArrivalOpen => _arrivalOpen;
 
-        /// <summary>Guests of the current wave that have already disembarked.</summary>
+        /// <summary>
+        /// Guests of the current wave that have already disembarked. They stay until the rewards
+        /// are claimed, so the wave report can still read the waiting history of their needs.
+        /// </summary>
         public IReadOnlyList<CasualTourist> Guests => _guests;
+
+        /// <summary>
+        /// Result of the last resolved wave: its satisfaction, rating and the coins and Energy
+        /// paid out on <see cref="ClaimRewards"/>. Null before the first wave is resolved.
+        /// </summary>
+        public WaveReport Report => _report;
 
         /// <summary>Raised when the queue state of a need changes; "Ok" again when a wave starts or ends.</summary>
         public event Action<NeedType, QueueState> QueueStateChanged;
@@ -80,7 +127,7 @@ namespace ResortEmpire.World
             _ship = _world != null ? _world.CruiseShip : null;
             if (_ship != null && guestPrefab != null && buildingSystem != null)
             {
-                buildingSystem.SetAwaitingWave(_state == WaveState.AwaitingWave);
+                buildingSystem.SetUpgradesAllowed(AllowsUpgrades(_state));
                 return;
             }
 
@@ -92,7 +139,7 @@ namespace ResortEmpire.World
         /// <param name="completedWaves">Number of the last completed wave.</param>
         public void ResumeFrom(int completedWaves)
         {
-            if (_state == WaveState.WaveActive) return;
+            if (_state != WaveState.AwaitingWave) return;
             _wave = Mathf.Max(0, completedWaves);
         }
 
@@ -107,8 +154,42 @@ namespace ResortEmpire.World
             CollectServices();
             Queues.Reset();
             _wave++;
+            PlanWave();
             _arrivalElapsed = 0f;
             SetState(WaveState.WaveIncoming);
+            return true;
+        }
+
+        /// <summary>
+        /// Player action from WAVE_COMPLETE (<c>Claim Rewards</c>): pays out the coins and Energy of
+        /// <see cref="Report"/>, the guests of the wave leave, the wave ends and the upgrade
+        /// suggestion follows. Returns false in any other state.
+        /// </summary>
+        public bool ClaimRewards()
+        {
+            if (_state != WaveState.WaveComplete) return false;
+
+            PayOut(_report);
+            RemoveGuests();
+            // The wave counts as completed only once its rewards are claimed, so a game closed on
+            // the report replays it. It also opens the area unlock (S9) for UPGRADE.
+            buildingSystem.CompleteWave(_wave);
+            SetState(WaveState.Upgrade);
+            // Until the upgrade suggestion (SCRUM-154) listens, there is nothing to upgrade or skip.
+            if (UpgradeOffered != null) UpgradeOffered.Invoke();
+            else FinishUpgrade();
+            return true;
+        }
+
+        /// <summary>
+        /// Player action from UPGRADE, after <c>Upgrade Now</c> or <c>Later</c>: the resort awaits
+        /// the next wave. Returns false in any other state.
+        /// </summary>
+        public bool FinishUpgrade()
+        {
+            if (_state != WaveState.Upgrade) return false;
+
+            SetState(WaveState.AwaitingWave);
             return true;
         }
 
@@ -129,18 +210,39 @@ namespace ResortEmpire.World
                 case WaveState.WaveActive:
                     Queues.Tick(_buildings, Time.deltaTime);
                     if (_arrivalOpen) TickArrival(Time.deltaTime);
-                    else if (AllGuestsServed()) FinishWave();
+                    else if (AllGuestsServed()) SetState(WaveState.WaveResolving);
+                    break;
+
+                case WaveState.WaveResolving:
+                    ResolveWave();
                     break;
             }
+        }
+
+        // Only an active wave pauses: the arrival timer stops in Update and every guest freezes.
+        private void OnApplicationPause(bool paused)
+        {
+            if (paused && _state == WaveState.WaveActive) SetPaused(true);
+            else if (!paused && _state == WaveState.WavePaused) SetPaused(false);
+        }
+
+        private void SetPaused(bool paused)
+        {
+            foreach (var guest in _guests)
+            {
+                if (guest != null) guest.SetWavePaused(paused);
+            }
+
+            SetState(paused ? WaveState.WavePaused : WaveState.WaveActive);
         }
 
         private void TickArrival(float deltaTime)
         {
             _arrivalElapsed = Mathf.Min(_arrivalElapsed + deltaTime, waveTimer);
 
-            // Guest k disembarks at k * waveTimer / guestsPerWave, so the last one is off the
+            // Guest k disembarks at k * waveTimer / _waveGuests, so the last one is off the
             // ship before the timer runs out.
-            while (_guests.Count < guestsPerWave && _guests.Count * waveTimer <= _arrivalElapsed * guestsPerWave)
+            while (_guests.Count < _waveGuests && _guests.Count * waveTimer <= _arrivalElapsed * _waveGuests)
             {
                 SpawnGuest();
             }
@@ -153,7 +255,7 @@ namespace ResortEmpire.World
         private void SpawnGuest()
         {
             var guest = Instantiate(guestPrefab, _ship.SpawnPoint.position, Quaternion.identity, guestContainer);
-            KeepServedNeeds(guest.Needs);
+            guest.Needs.SetNeeds(NeedsOfGuest(_guests.Count));
             guest.BeginVisit(_ship, _buildings);
             _guests.Add(guest);
         }
@@ -170,17 +272,34 @@ namespace ResortEmpire.World
             }
         }
 
-        // WR9: a need whose building is not on the island is never spawned. The guest would wait
-        // for that service forever and the wave could never end. Needs of later waves are dropped too.
-        private void KeepServedNeeds(NpcNeeds needs)
+        // Reads the guests and need units of the wave from the wave table. Waves after its last row grow
+        // by demand_growth_per_wave. WR9: a need whose building is not on the island is never spawned.
+        // The guest would wait for that service forever and the wave could never end.
+        private void PlanWave()
+        {
+            int row = Mathf.Min(_wave, WaveTable.Length) - 1;
+            float growth = Mathf.Pow(1f + demandGrowthPerWave, _wave - 1 - row);
+            _waveGuests = Mathf.RoundToInt(WaveTable[row][0] * growth);
+            for (int need = 0; need < _needUnits.Length; need++)
+            {
+                int units = Mathf.RoundToInt(WaveTable[row][need + 1] * growth);
+                _needUnits[need] = _servedNeeds.Contains((NeedType)need) ? Mathf.Min(units, _waveGuests) : 0;
+            }
+        }
+
+        // Deals the need units out to the guests in turn. Unit u goes to guest u % _waveGuests, so no
+        // guest gets the same need twice.
+        private NeedType[] NeedsOfGuest(int guest)
         {
             _guestNeeds.Clear();
-            foreach (var need in needs.Needs)
+            int firstUnit = 0;
+            for (int need = 0; need < _needUnits.Length; need++)
             {
-                if (_servedNeeds.Contains(need.Type) && need.IsActiveInWave(_wave)) _guestNeeds.Add(need.Type);
+                if ((guest - firstUnit % _waveGuests + _waveGuests) % _waveGuests < _needUnits[need]) _guestNeeds.Add((NeedType)need);
+                firstUnit += _needUnits[need];
             }
 
-            if (_guestNeeds.Count < needs.Needs.Count) needs.SetNeeds(_guestNeeds.ToArray());
+            return _guestNeeds.ToArray();
         }
 
         private bool AllGuestsServed()
@@ -193,24 +312,70 @@ namespace ResortEmpire.World
             return true;
         }
 
-        private void FinishWave()
+        private void ResolveWave()
         {
-            // Guests leave only once the wave is over.
+            _report = CreateReport();
+            SetState(WaveState.WaveComplete);
+            // Until the wave report (SCRUM-172) listens, there is nothing to show before claiming.
+            if (WaveCompleted != null) WaveCompleted.Invoke();
+            else ClaimRewards();
+        }
+
+        // Rating and rewards of the wave (build document §4.4, §4.6, §4.8). Every guest has been
+        // served, so the units of the wave are all the needs its guests carried.
+        private WaveReport CreateReport()
+        {
+            _waveNeeds.Clear();
+            foreach (var guest in _guests)
+            {
+                if (guest != null) _waveNeeds.AddRange(guest.Needs.Needs);
+            }
+
+            var report = new WaveReport
+            {
+                Wave = _wave,
+                Satisfaction = WaveSatisfaction.Calculate(_waveNeeds, satisfaction)
+            };
+            report.CoinsEarned = CoinWallet.RewardForWave(_waveNeeds.Count, report.Stars, report.IsPerfect);
+            report.EnergyEarned = EnergyWallet.RewardForStars(report.Stars);
+            return report;
+        }
+
+        private void PayOut(WaveReport report)
+        {
+            if (report == null) return;
+
+            // The wallets live on the HUD, which may add the Energy wallet itself, so they are
+            // looked up when first needed.
+            if (_coinWallet == null) _coinWallet = FindAnyObjectByType<CoinWallet>();
+            if (_energyWallet == null) _energyWallet = FindAnyObjectByType<EnergyWallet>();
+
+            if (_coinWallet != null) _coinWallet.AddCoins(report.CoinsEarned);
+            else Debug.LogWarning($"No {nameof(CoinWallet)} in the scene, {report.CoinsEarned} coins of wave {report.Wave} are lost.", this);
+
+            if (_energyWallet != null) _energyWallet.AddEnergy(report.EnergyEarned);
+            else Debug.LogWarning($"No {nameof(EnergyWallet)} in the scene, {report.EnergyEarned} Energy of wave {report.Wave} is lost.", this);
+        }
+
+        private void RemoveGuests()
+        {
             foreach (var guest in _guests)
             {
                 if (guest != null) Destroy(guest.gameObject);
             }
 
             _guests.Clear();
-            buildingSystem.CompleteWave(_wave);
-            SetState(WaveState.AwaitingWave);
         }
+
+        // WR6: no upgrades during a wave; plots and upgrades are for the time between waves.
+        private static bool AllowsUpgrades(WaveState state) =>
+            state is WaveState.AwaitingWave or WaveState.Upgrade;
 
         private void SetState(WaveState next)
         {
             var previous = _state;
             _state = next;
-            buildingSystem.SetAwaitingWave(next == WaveState.AwaitingWave);
+            buildingSystem.SetUpgradesAllowed(AllowsUpgrades(next));
             StateChanged?.Invoke(previous, next);
         }
     }
