@@ -4614,7 +4614,7 @@ MonoBehaviour:
   guestPrefab: {fileID: 8977252650440149646, guid: e7de84f0b395d449ba5f3bb383bc0bbd, type: 3}
   guestContainer: {fileID: 696009537}
   buildingSystem: {fileID: 779624770}
-  guestsPerWave: 12
+  demandGrowthPerWave: 0.25
   waveTimer: 90
   incomingSeconds: 3
 --- !u!4 &1177411213
