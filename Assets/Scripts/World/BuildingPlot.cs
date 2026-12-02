@@ -175,14 +175,14 @@ namespace ResortEmpire.World
         }
 
         /// <summary>
-        /// Sign text for a plot in <paramref name="state"/>: a locked plot says it is locked and
-        /// when it opens, an open one that the player can build there and for how much.
+        /// Sign text for a plot in <paramref name="state"/>: a locked plot only says after which wave
+        /// it opens, an open one shows the building and its price in coins.
         /// </summary>
         public static string SignText(PlotState state, string name, int unlockAfterWave, int price) => state switch
         {
-            // Short lines keep the auto sized text readable on the small board (SCRUM-152).
-            PlotState.Locked => $"{name}\n<size=85%>🔒 after wave {unlockAfterWave}</size>",
-            PlotState.Available or PlotState.NotAffordable => $"{name}\n<size=85%>Build: {price:N0}</size>",
+            // One short line is the easiest to read on the small board (SCRUM-152).
+            PlotState.Locked => $"After wave {unlockAfterWave}",
+            PlotState.Available or PlotState.NotAffordable => $"{name}\n<size=85%>{price:N0} coins</size>",
             _ => name
         };
     }
