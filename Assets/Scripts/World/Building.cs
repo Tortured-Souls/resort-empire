@@ -106,9 +106,6 @@ namespace ResortEmpire.World
 
         public NeedType ServedNeed => servedNeed;
 
-        /// <summary>Step from one queue slot to the next, in world units; the queue grows this way from the entrance.</summary>
-        public Vector2 QueueStep => queueStep;
-
         /// <summary>utilization: 1 with a worker, <c>utilization_empty</c> without.</summary>
         public float Utilization => _hasWorker ? 1f : emptyUtilization;
 

@@ -9,27 +9,19 @@ namespace ResortEmpire.Tests
         [Test]
         public void ReadyBuilding_OffersSpeedUpWithItsPrice()
         {
-            Assert.AreEqual("Speed Up: 3 Energy", BoostButtons.Label(Offer.Ready, 3, 0));
+            Assert.AreEqual("Speed Up\n3 Energy", BoostButtons.Label(Offer.Ready, 3, 0));
         }
 
         [Test]
         public void BoostedBuilding_CountsDownTheSecondsLeft()
         {
-            Assert.AreEqual("Boosted: 12 s", BoostButtons.Label(Offer.Boosted, 3, 12));
+            Assert.AreEqual("Boosted\n12 s", BoostButtons.Label(Offer.Boosted, 3, 12));
         }
 
         [Test]
         public void WithoutEnergy_OffersAnAd()
         {
-            Assert.AreEqual("Ad for Energy", BoostButtons.Label(Offer.NeedEnergy, 3, 0));
-        }
-
-        [TestCase(-0.3f, true)]
-        [TestCase(0f, true)]
-        [TestCase(0.3f, false)]
-        public void Button_TakesTheSideAwayFromTheQueue(float queueStepX, bool right)
-        {
-            Assert.AreEqual(right, BoostButtons.ButtonOnRight(new UnityEngine.Vector2(queueStepX, -0.2f)));
+            Assert.AreEqual("Ad for\nEnergy", BoostButtons.Label(Offer.NeedEnergy, 3, 0));
         }
 
         [TestCase(Offer.Hidden, false)]

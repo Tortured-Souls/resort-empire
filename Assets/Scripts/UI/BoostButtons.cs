@@ -9,22 +9,20 @@ namespace ResortEmpire.UI
 {
     /// <summary>
     /// Speed Up buttons for the Energy boost (SCRUM-168). During a wave every building shows a
-    /// button below it: "Speed Up: 3 Energy" boosts it, a running boost counts down its seconds,
+    /// button on its roof: "Speed Up, 3 Energy" boosts it, a running boost counts down its seconds,
     /// and without enough Energy the button offers an ad instead. A building that had its boost
-    /// this wave shows no button. The button sits beside the building on the side away from its
-    /// queue, so waiting guests stay visible. Lives on a screen space overlay canvas and follows
-    /// the buildings.
+    /// this wave shows no button. The button lies on the roof of its own building: the queue
+    /// starts at the entrance below and stays visible, and the button never looks like it belongs
+    /// to a neighbouring plot. Lives on a screen space overlay canvas and follows the buildings.
     /// </summary>
     public sealed class BoostButtons : MonoBehaviour
     {
         [SerializeField] private BoostSystem boostSystem;
         [SerializeField] private BuildingSystem buildingSystem;
         [SerializeField] private UIButton buttonPrefab;
-        [SerializeField] private Vector2 buttonSize = new(190f, 44f);
-        [Tooltip("Gap between the building sprite and the button, in world units.")]
-        [SerializeField, Min(0f)] private float sideGap = 0.05f;
-        [Tooltip("Height of the button center above the bottom of the building sprite, as a share of the sprite height.")]
-        [SerializeField, Range(0f, 1f)] private float heightShare = 0.3f;
+        [SerializeField] private Vector2 buttonSize = new(140f, 60f);
+        [Tooltip("Height of the button center above the bottom of the building sprite, as a share of the sprite height. High values put it on the roof.")]
+        [SerializeField, Range(0f, 1f)] private float heightShare = 0.75f;
 
         private sealed class Entry
         {
@@ -52,12 +50,13 @@ namespace ResortEmpire.UI
         }
 
         /// <summary>Button label for <paramref name="offer"/>; <paramref name="seconds"/> is the time left of a running boost.</summary>
-        // Words instead of the ⚡ emoji: the emoji fades out on the orange button.
+        // Words instead of the ⚡ emoji: the emoji fades out on the orange button. Two short lines
+        // keep the button as narrow as the building, so buttons of neighbours do not overlap.
         public static string Label(Offer offer, int cost, int seconds) => offer switch
         {
-            Offer.Ready => $"Speed Up: {cost} Energy",
-            Offer.Boosted => $"Boosted: {Mathf.Max(0, seconds)} s",
-            Offer.NeedEnergy => "Ad for Energy",
+            Offer.Ready => $"Speed Up\n{cost} Energy",
+            Offer.Boosted => $"Boosted\n{Mathf.Max(0, seconds)} s",
+            Offer.NeedEnergy => "Ad for\nEnergy",
             _ => string.Empty
         };
 
@@ -76,9 +75,7 @@ namespace ResortEmpire.UI
 
             entry ??= Create(building);
             entry.Rect.gameObject.SetActive(true);
-            bool right = ButtonOnRight(building.QueueStep);
-            entry.Rect.pivot = new Vector2(right ? 0f : 1f, 0.5f);
-            entry.Rect.position = _camera.WorldToScreenPoint(Anchor(building, right));
+            entry.Rect.position = _camera.WorldToScreenPoint(Anchor(building));
 
             int seconds = offer == Offer.Boosted ? Mathf.CeilToInt(building.BoostTimeLeft) : 0;
             if (offer == entry.Shown && seconds == entry.ShownSeconds) return;
@@ -88,21 +85,14 @@ namespace ResortEmpire.UI
             entry.Button.interactable = offer != Offer.Boosted;
         }
 
-        /// <summary>
-        /// True when the button goes to the right of the building: the queue grows from the
-        /// entrance along <paramref name="queueStep"/>, and the button takes the other side.
-        /// </summary>
-        public static bool ButtonOnRight(Vector2 queueStep) => queueStep.x <= 0f;
-
-        // Low on the side of the building art, away from the queue and the warning badge on the roof.
-        private Vector3 Anchor(Building building, bool right)
+        // On the roof of the building art, below the warning badge that floats above it.
+        private Vector3 Anchor(Building building)
         {
             var origin = building.transform.position;
             if (!building.TryGetComponent(out SpriteRenderer body) || body.sprite == null) return origin;
 
             var bounds = body.bounds;
-            float x = right ? bounds.max.x + sideGap : bounds.min.x - sideGap;
-            return new Vector3(x, bounds.min.y + bounds.size.y * heightShare, origin.z);
+            return new Vector3(bounds.center.x, bounds.min.y + bounds.size.y * heightShare, origin.z);
         }
 
         private Entry Create(Building building)
@@ -124,6 +114,7 @@ namespace ResortEmpire.UI
             button.name = $"Boost {building.DisplayName}";
             var rect = (RectTransform)button.transform;
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = buttonSize;
 
             var label = button.GetComponentInChildren<TMP_Text>(true);
