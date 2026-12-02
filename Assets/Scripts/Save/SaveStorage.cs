@@ -9,8 +9,14 @@ namespace ResortEmpire.Save
     {
         private const string SaveFileName = "save.json";
 
-        /// <summary>Location of the save file on this device.</summary>
-        public static string DefaultPath => Path.Combine(Application.persistentDataPath, SaveFileName);
+        /// <summary>
+        /// Replaces <see cref="DefaultPath"/> while set, so tests that run the game never read or
+        /// overwrite the player's own save. Null uses the real location.
+        /// </summary>
+        public static string PathOverride { get; set; }
+
+        /// <summary>Location of the save file on this device, or <see cref="PathOverride"/> when set.</summary>
+        public static string DefaultPath => PathOverride ?? Path.Combine(Application.persistentDataPath, SaveFileName);
 
         /// <summary>True when a save file exists at <paramref name="path"/>.</summary>
         /// <param name="path">Save file location.</param>
