@@ -208,7 +208,7 @@ namespace ResortEmpire.World
                     break;
 
                 case WaveState.WaveActive:
-                    Queues.Tick(_buildings, Time.deltaTime);
+                    Queues.Tick(_buildings, _arrivalOpen, Time.deltaTime);
                     if (_arrivalOpen) TickArrival(Time.deltaTime);
                     else if (AllGuestsServed()) SetState(WaveState.WaveResolving);
                     break;
