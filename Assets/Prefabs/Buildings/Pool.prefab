@@ -117,7 +117,7 @@ MonoBehaviour:
   serviceTime: 12
   emptyUtilization: 0.33
   workerFigure: {fileID: 3326428571773371255}
-  queueStep: {x: -0.3, y: -0.2}
+  queueStep: {x: 0.3, y: -0.03}
   pivots: []
   standingOnly: 0
 --- !u!1 &9077940635231115485
@@ -145,7 +145,7 @@ Transform:
   m_GameObject: {fileID: 9077940635231115485}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.8, z: 0}
+  m_LocalPosition: {x: -0.46, y: -0.68, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -223,7 +223,7 @@ Transform:
   m_GameObject: {fileID: 5421345544713575679}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.53846157, y: -0.91538465, z: 0}
+  m_LocalPosition: {x: 0.6, y: -0.52, z: 0}
   m_LocalScale: {x: 0.7692308, y: 0.7692308, z: 0.7692308}
   m_ConstrainProportionsScale: 0
   m_Children: []
