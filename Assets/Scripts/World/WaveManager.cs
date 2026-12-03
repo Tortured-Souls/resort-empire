@@ -215,6 +215,9 @@ namespace ResortEmpire.World
             RemoveGuests();
             CollectServices();
             _wave = snapshot.wave;
+            // The save does not keep the guest count of the wave; without it no more guests
+            // would step off the ship when the game was closed during the arrival (SCRUM-198).
+            PlanWave();
             _arrivalElapsed = snapshot.arrivalElapsed;
             _arrivalOpen = snapshot.arrivalOpen;
 
