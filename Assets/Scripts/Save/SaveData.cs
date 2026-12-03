@@ -39,6 +39,9 @@ namespace ResortEmpire.Save
         public int gems;
         public int energy;
         public int completedWaves;
+
+        /// <summary>Resort Value; 0 in saves written before it was stored (it is never below 3,000).</summary>
+        public int resortValue;
         public List<int> boughtPlots = new();
         public List<SavedBuilding> buildings = new();
         public WaveSnapshot wave = new();

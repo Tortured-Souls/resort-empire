@@ -276,12 +276,9 @@ namespace ResortEmpire.World
             if (!CanUpgrade(building) || !_buildings.Contains(building)) return false;
 
             int price = building.UpgradePrice;
-            if (!wallet.TrySpendCoins(price)) return false;
-            if (!building.TryUpgrade())
-            {
-                wallet.AddCoins(price);
-                return false;
-            }
+            // Paid only after the upgrade succeeded, so a failed one is never counted as spent.
+            if (!wallet.CanAfford(price) || !building.TryUpgrade()) return false;
+            wallet.TrySpendCoins(price);
 
             BuildingUpgraded?.Invoke(building);
             Notifications.Show(building.DisplayName, $"Upgraded to level {building.Level}!");

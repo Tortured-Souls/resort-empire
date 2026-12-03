@@ -94,7 +94,7 @@ namespace ResortEmpire.UI
             _perfect.gameObject.SetActive(report.IsPerfect);
             _guests.text = $"Guests served: <b>{report.GuestsServed}/{report.GuestsTotal}</b>";
             _satisfaction.text = $"Wave Satisfaction: <b>{report.SatisfactionPercent}%</b>";
-            _rewards.text = $"+{report.CoinsEarned:N0} coins  •  +{report.EnergyEarned:N0} energy  •  +{report.ResortValueGained:N0} resort value";
+            _rewards.text = $"+{report.CoinsEarned:N0} coins  •  +{report.EnergyEarned:N0} energy  •  +{ResortValue.Format(report.ResortValueGained)} resort value";
             _wentWell.text = FormatBreakdown(WentWellHeader, report.WentWell, NothingWentWell);
             _needsImprovement.text = FormatBreakdown(NeedsImprovementHeader, report.NeedsImprovement, NothingToImprove);
 
