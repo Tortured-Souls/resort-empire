@@ -338,11 +338,11 @@ namespace ResortEmpire.World
             if (TryMoveWorker(from, to)) workerPanel.Hide();
         }
 
-        // Upgrade button of the building panel: hidden during a wave, disabled without enough
-        // coins or at max level (SCRUM-166).
+        // Upgrade button of the building panel: hidden while upgrades are not allowed (during a
+        // wave), disabled without enough coins or at max level (SCRUM-166).
         private WorkerAllocationPanel.UpgradeOffer UpgradeOfferFor(Building building)
         {
-            if (building == null || !IsAwaitingWave) return WorkerAllocationPanel.UpgradeOffer.Hidden;
+            if (building == null || !UpgradesAllowed) return WorkerAllocationPanel.UpgradeOffer.Hidden;
             if (!building.CanUpgrade) return WorkerAllocationPanel.UpgradeOffer.MaxLevel;
             return CanUpgrade(building)
                 ? WorkerAllocationPanel.UpgradeOffer.Available
