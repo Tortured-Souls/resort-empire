@@ -27,6 +27,9 @@ namespace ResortEmpire.UI
         private const float RowHeight = 60f;
         private const float RowIconSize = 44f;
         private const float TagHeight = 34f;
+        private const float TagPadding = 16f;
+        private const float TitleMinSize = 20f;
+        private const float RowLabelMinSize = 16f;
         private const float CardScale = 2f; // Same as the toast, so the outlines match.
         private static readonly Color TagColor = new Color32(0x4A, 0x25, 0x11, 0xFF);
         private static readonly Color CaptionColor = new Color32(0x8A, 0x6A, 0x55, 0xFF);
@@ -34,6 +37,7 @@ namespace ResortEmpire.UI
         private readonly List<Row> _rows = new();
         private TextMeshProUGUI _title;
         private TextMeshProUGUI _guests;
+        private LayoutElement _guestsLayout;
         private int _shownWave = -1;
         private int _shownBuildings = -1;
 
@@ -41,6 +45,7 @@ namespace ResortEmpire.UI
         {
             public GameObject Root;
             public TextMeshProUGUI Units;
+            public LayoutElement UnitsLayout;
         }
 
         private void Awake()
@@ -100,11 +105,15 @@ namespace ResortEmpire.UI
         {
             _title.text = $"WAVE {forecast.Wave}";
             _guests.text = $"{forecast.Guests} GUESTS";
+            // The tag always fits its count; the title gives way and shrinks instead (e.g. "198 GUESTS").
+            _guestsLayout.minWidth = _guests.GetPreferredValues(_guests.text).x + 2f * TagPadding;
             for (int need = 0; need < _rows.Count; need++)
             {
                 int units = forecast.Units[need];
                 _rows[need].Root.SetActive(units > 0);
                 _rows[need].Units.text = units.ToString();
+                // Same for the rows: the number keeps its width, the need name shrinks ("Ocean View 1205").
+                _rows[need].UnitsLayout.minWidth = _rows[need].Units.GetPreferredValues(_rows[need].Units.text).x;
             }
         }
 
@@ -147,6 +156,9 @@ namespace ResortEmpire.UI
             headerLayout.spacing = Spacing;
 
             _title = NewText("Title", header, 34f, UIPalette.Text);
+            _title.enableAutoSizing = true;
+            _title.fontSizeMin = TitleMinSize;
+            _title.fontSizeMax = 34f;
             _title.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
             var guests = NewChild("Guests", header);
@@ -156,10 +168,11 @@ namespace ResortEmpire.UI
             tagImage.pixelsPerUnitMultiplier = guestTag != null ? guestTag.rect.height / TagHeight : 1f;
             tagImage.color = TagColor;
             var tagLayout = guests.gameObject.AddComponent<HorizontalLayoutGroup>();
-            tagLayout.padding = new RectOffset(16, 16, 0, 0);
+            tagLayout.padding = new RectOffset((int)TagPadding, (int)TagPadding, 0, 0);
             tagLayout.childControlWidth = true;
             tagLayout.childControlHeight = true;
-            guests.gameObject.AddComponent<LayoutElement>().preferredHeight = TagHeight;
+            _guestsLayout = guests.gameObject.AddComponent<LayoutElement>();
+            _guestsLayout.preferredHeight = TagHeight;
             _guests = NewText("Count", guests, 18f, Color.white);
             _guests.alignment = TextAlignmentOptions.Center;
 
@@ -194,13 +207,16 @@ namespace ResortEmpire.UI
             iconLayout.preferredHeight = RowIconSize;
 
             var label = NewText("Name", row, 24f, UIPalette.Text);
+            label.enableAutoSizing = true;
+            label.fontSizeMin = RowLabelMinSize;
+            label.fontSizeMax = 24f;
             label.text = need == NeedType.OceanView ? "Ocean View" : need.ToString();
             label.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
             var units = NewText("Units", row, 26f, UIPalette.Text);
             units.alignment = TextAlignmentOptions.MidlineRight;
 
-            return new Row { Root = row.gameObject, Units = units };
+            return new Row { Root = row.gameObject, Units = units, UnitsLayout = units.gameObject.AddComponent<LayoutElement>() };
         }
 
         private static void SetCard(Image image, Sprite sprite)
