@@ -231,7 +231,11 @@ namespace ResortEmpire.World
 
             if (_arrivalOpen && snapshot.state == WaveState.WaveActive) _ship.Dock();
             SetState(snapshot.state);
-            if (snapshot.state == WaveState.WaveComplete) OfferRewards();
+            if (snapshot.state == WaveState.WaveComplete)
+            {
+                _report = CreateReport();
+                OfferRewards();
+            }
             else if (snapshot.state == WaveState.Upgrade) OfferUpgrade();
         }
 
