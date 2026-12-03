@@ -2749,9 +2749,9 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 866799443}
   - {fileID: 64929048}
   - {fileID: 94902048}
-  - {fileID: 866799443}
   m_Father: {fileID: 744083733}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
@@ -2979,6 +2979,8 @@ MonoBehaviour:
   startingBuildings:
   - spot: {fileID: 1165166380}
     prefab: {fileID: 206979089057407325, guid: 16b33cd4f6f471046be053a3fe29b947, type: 3}
+  - spot: {fileID: 397018839}
+    prefab: {fileID: 8758426806482803162, guid: 229be7e65b6ddbf6e5adbb9863f2aa06, type: 3}
   - spot: {fileID: 677807671}
     prefab: {fileID: 6906251219460477240, guid: c68c6e11bffb6a143af289ebc92c35e1, type: 3}
   plots:
@@ -4612,7 +4614,7 @@ MonoBehaviour:
   guestPrefab: {fileID: 8977252650440149646, guid: e7de84f0b395d449ba5f3bb383bc0bbd, type: 3}
   guestContainer: {fileID: 696009537}
   buildingSystem: {fileID: 779624770}
-  guestsPerWave: 12
+  demandGrowthPerWave: 0.25
   waveTimer: 90
   incomingSeconds: 3
 --- !u!4 &1177411213
