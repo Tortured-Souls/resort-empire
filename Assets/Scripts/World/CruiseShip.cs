@@ -61,6 +61,15 @@ namespace ResortEmpire.World
             Sail(Phase.SailingIn, _dockPosition, seconds);
         }
 
+        /// <summary>Puts the ship at the dock right away, e.g. when a saved wave continues during the arrival.</summary>
+        public void Dock()
+        {
+            _phase = Phase.Docked;
+            _position = _dockPosition;
+            transform.position = _position;
+            _renderer.enabled = true;
+        }
+
         /// <summary>Sails back off-screen and hides the ship there.</summary>
         public void SailAway()
         {
