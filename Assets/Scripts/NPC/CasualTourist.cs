@@ -160,6 +160,15 @@ namespace ResortEmpire.NPC
             }
         }
 
+        /// <summary>Debug panel (SCRUM-140): leaves the building and completes every remaining need at once.</summary>
+        internal void FinishVisit()
+        {
+            ReleaseBuilding();
+            while (_needs.Current != null) _needs.CompleteCurrent();
+            _state.SetState(NpcState.Completed);
+            ShowStanding();
+        }
+
         private void FindBuilding(NeedType type)
         {
             if (_buildings == null) return;

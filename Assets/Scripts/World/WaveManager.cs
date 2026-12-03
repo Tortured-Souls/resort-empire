@@ -84,6 +84,12 @@ namespace ResortEmpire.World
         /// <summary>True during the first phase of WAVE_ACTIVE, while guests still disembark.</summary>
         public bool IsArrivalOpen => _arrivalOpen;
 
+        /// <summary>Seconds until the arrival closes; 0 when no guests are disembarking.</summary>
+        public float ArrivalSecondsLeft => _arrivalOpen ? Mathf.Max(0f, waveTimer - _arrivalElapsed) : 0f;
+
+        /// <summary>Guests the running or the last wave brings; 0 before the first wave.</summary>
+        public int PlannedGuests => _waveGuests;
+
         /// <summary>
         /// Guests of the current wave that have already disembarked. They stay until the rewards
         /// are claimed, so the wave report can still read the waiting history of their needs.
@@ -294,11 +300,7 @@ namespace ResortEmpire.World
                 case WaveState.WaveIncoming:
                     // A ship still leaving after the last wave has to be gone before it sails in again.
                     if (_ship.CurrentPhase == CruiseShip.Phase.Away) _ship.SailIn(incomingSeconds);
-                    if (!_ship.IsDocked) break;
-                    _arrivalOpen = true;
-                    SetState(WaveState.WaveActive);
-                    // The first guest steps off as soon as the ship docks.
-                    TickArrival(0f);
+                    if (_ship.IsDocked) BeginArrival();
                     break;
 
                 case WaveState.WaveActive:
@@ -328,6 +330,61 @@ namespace ResortEmpire.World
             }
 
             SetState(paused ? WaveState.WavePaused : WaveState.WaveActive);
+        }
+
+        // Shortcuts of the debug panel (SCRUM-140). They drive the wave through the same steps as the
+        // game: the arrival timer, guests finishing their needs, saved progress.
+
+        /// <summary>
+        /// Docks a ship still sailing in, lets every remaining guest disembark now and closes the
+        /// arrival, as if wave_timer ran out.
+        /// </summary>
+        public bool DebugSkipArrival()
+        {
+            if (_state == WaveState.WaveIncoming)
+            {
+                _ship.Dock();
+                BeginArrival();
+            }
+
+            if (_state != WaveState.WaveActive || !_arrivalOpen) return false;
+            TickArrival(waveTimer);
+            return true;
+        }
+
+        /// <summary>Skips the arrival and lets every guest finish all needs; the wave then resolves as usual.</summary>
+        public bool DebugCompleteWave()
+        {
+            if (_state is not (WaveState.WaveIncoming or WaveState.WaveActive)) return false;
+            DebugSkipArrival();
+            foreach (var guest in _guests)
+            {
+                if (guest != null) guest.FinishVisit();
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Continues as if <paramref name="wave"/> - 1 waves were completed, the way a saved game is
+        /// loaded: the next started wave is <paramref name="wave"/> and its plots are unlocked. Going
+        /// back pulls down the buildings of later plots; <paramref name="resetLevels"/> also takes the
+        /// remaining buildings back to level 1.
+        /// </summary>
+        public bool DebugGoToWave(int wave, bool resetLevels = false)
+        {
+            if (_state != WaveState.AwaitingWave || wave < 1) return false;
+            if (buildingSystem != null) buildingSystem.DebugSetCompletedWaves(wave - 1, resetLevels);
+            _wave = wave - 1;
+            return true;
+        }
+
+        // The ship is at its dock: WAVE_ACTIVE begins and the first guest steps off at once.
+        private void BeginArrival()
+        {
+            _arrivalOpen = true;
+            SetState(WaveState.WaveActive);
+            TickArrival(0f);
         }
 
         private void TickArrival(float deltaTime)

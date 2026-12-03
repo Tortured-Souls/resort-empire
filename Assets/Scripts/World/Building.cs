@@ -290,6 +290,16 @@ namespace ResortEmpire.World
             return true;
         }
 
+        /// <summary>Debug panel only (SCRUM-140): back to level 1, as if never upgraded.</summary>
+        public void DebugResetLevel()
+        {
+            if (level == 1) return;
+
+            level = 1;
+            LevelChanged?.Invoke(this);
+            VisitorsChanged?.Invoke(this);
+        }
+
         public void OnPointerClick(PointerEventData eventData)
         {
             if (eventData.button == PointerEventData.InputButton.Left) Clicked?.Invoke(this);

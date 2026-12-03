@@ -51,7 +51,9 @@ namespace ResortEmpire.World
         {
             if (!IsOccupied) return;
 
-            Destroy(_building);
+            // Edit mode tests have no frame to end, so Destroy would never run there.
+            if (Application.isPlaying) Destroy(_building);
+            else DestroyImmediate(_building);
             _building = null;
             Changed?.Invoke(this);
         }
