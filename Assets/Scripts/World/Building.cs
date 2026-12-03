@@ -142,6 +142,15 @@ namespace ResortEmpire.World
 
         public bool HasVisitor(GameObject visitor) => visitor != null && _visitors.Contains(visitor);
 
+        /// <summary>Guests waiting in front of the building, first in line first.</summary>
+        public IReadOnlyList<GameObject> QueuedVisitors => _queue;
+
+        /// <summary>Guests inside or walking to a pivot, by slot; null entries are free slots.</summary>
+        public IReadOnlyList<GameObject> VisitorSlots => _visitors;
+
+        /// <summary>Service time multiplier of the running boost, 1 without a boost.</summary>
+        public float BoostServiceMultiplier => _boostServiceMultiplier;
+
         private void Awake() => ApplyWorkerFigure();
 
         public void JoinQueue(GameObject visitor)
@@ -210,6 +219,32 @@ namespace ResortEmpire.World
             _visitorCount--;
 
             OnVisitorLeft(visitor);
+            VisitorsChanged?.Invoke(this);
+        }
+
+        /// <summary>
+        /// Puts saved visitors back: <paramref name="queue"/> in queue order and
+        /// <paramref name="visitorSlots"/> by slot, with null for a free slot.
+        /// </summary>
+        /// <param name="queue">Guests waiting in front of the building, first in line first.</param>
+        /// <param name="visitorSlots">Guests inside or on their way to a pivot, by slot.</param>
+        public void RestoreOccupants(IEnumerable<GameObject> queue, IEnumerable<GameObject> visitorSlots)
+        {
+            _queue.Clear();
+            foreach (var visitor in queue)
+            {
+                if (visitor != null) _queue.Add(visitor);
+            }
+
+            _visitors.Clear();
+            _visitors.AddRange(visitorSlots);
+            _visitorCount = 0;
+            foreach (var visitor in _visitors)
+            {
+                if (visitor != null) _visitorCount++;
+            }
+
+            RefreshQueueWarning();
             VisitorsChanged?.Invoke(this);
         }
 

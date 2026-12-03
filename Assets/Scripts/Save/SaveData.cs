@@ -1,26 +1,40 @@
 using System;
 using System.Collections.Generic;
+using ResortEmpire.World;
 
 namespace ResortEmpire.Save
 {
-    /// <summary>Level of the building standing on one building spot.</summary>
+    /// <summary>Level, worker and boost of the building standing on one building spot.</summary>
     [Serializable]
     public struct SavedBuilding
     {
         public int spotIndex;
         public int level;
+        public bool hasWorker;
+        public float boostSecondsLeft;
+        public float boostServiceMultiplier;
 
-        public SavedBuilding(int spotIndex, int level)
+        public SavedBuilding(int spotIndex, int level, bool hasWorker, float boostSecondsLeft, float boostServiceMultiplier)
         {
             this.spotIndex = spotIndex;
             this.level = level;
+            this.hasWorker = hasWorker;
+            this.boostSecondsLeft = boostSecondsLeft;
+            this.boostServiceMultiplier = boostServiceMultiplier;
         }
     }
 
-    /// <summary>Everything a resort needs to continue after the game is closed.</summary>
+    /// <summary>Everything a resort needs to continue after the game is closed, including a running wave.</summary>
     [Serializable]
     public sealed class SaveData
     {
+        /// <summary>First version that records the workers, boosts and the running wave.</summary>
+        public const int WorkerLayoutVersion = 2;
+
+        /// <summary>Version written by this build. Saves from older builds read as version 0.</summary>
+        public const int CurrentVersion = WorkerLayoutVersion;
+
+        public int version;
         public int coins;
         public int gems;
         public int energy;
@@ -30,5 +44,9 @@ namespace ResortEmpire.Save
         public int resortValue;
         public List<int> boughtPlots = new();
         public List<SavedBuilding> buildings = new();
+        public WaveSnapshot wave = new();
+
+        /// <summary>True when the save records where the workers are.</summary>
+        public bool HasWorkerLayout => version >= WorkerLayoutVersion;
     }
 }

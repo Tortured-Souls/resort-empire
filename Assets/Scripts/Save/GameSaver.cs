@@ -7,7 +7,8 @@ namespace ResortEmpire.Save
 {
     /// <summary>
     /// Loads the local save when the GameWorld scene starts and writes it periodically, on every
-    /// wave state change, every bought plot and when the player leaves the game.
+    /// wave state change, every bought plot and when the player leaves the game. The save holds the
+    /// whole resort including a running wave, so a game closed mid-wave continues where it stopped.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public sealed class GameSaver : MonoBehaviour
@@ -21,10 +22,15 @@ namespace ResortEmpire.Save
         private EnergyWallet _energyWallet;
         private string _path;
         private float _secondsSinceSave;
+        private bool _loaded;
+
+        private void Awake()
+        {
+            _path = SaveStorage.DefaultPath;
+        }
 
         private void Start()
         {
-            _path = SaveStorage.DefaultPath;
             _coinWallet = FindAnyObjectByType<CoinWallet>();
             _gemWallet = FindAnyObjectByType<GemWallet>();
             _energyWallet = FindAnyObjectByType<EnergyWallet>();
@@ -39,6 +45,7 @@ namespace ResortEmpire.Save
             }
 
             if (SaveStorage.TryRead(_path, out var data)) Apply(data);
+            _loaded = true;
 
             buildingSystem.BuildingPurchased += OnBuildingPurchased;
             waveManager.StateChanged += OnWaveStateChanged;
@@ -74,26 +81,35 @@ namespace ResortEmpire.Save
             if (_energyWallet != null) _energyWallet.SetBalance(data.energy);
 
             buildingSystem.Restore(data.completedWaves, data.boughtPlots);
-            waveManager.ResumeFrom(data.completedWaves);
 
+            var world = GameWorldController.Instance;
+            var staffed = new HashSet<Building>();
             foreach (var saved in data.buildings)
             {
-                var building = FindBuilding(saved.spotIndex);
+                var building = world != null ? world.FindBuilding(saved.spotIndex) : null;
                 if (building == null) continue;
 
                 while (building.Level < saved.level)
                 {
                     if (!building.TryUpgrade()) break;
                 }
+
+                if (saved.hasWorker) staffed.Add(building);
+                if (saved.boostSecondsLeft > 0f) building.StartBoost(saved.boostSecondsLeft, saved.boostServiceMultiplier);
             }
 
+            if (data.HasWorkerLayout) buildingSystem.RestoreWorkers(staffed);
+
+            // Before the wave: restoring WAVE_COMPLETE may pay out the wave and add its Resort Value bonus.
             var resortValue = ResortValue.Of(_coinWallet);
             if (resortValue != null)
-                resortValue.SetValue(data.resortValue > 0 ? data.resortValue : ResortValue.FromSpentCoins(SpentCoins(data)));
+                resortValue.SetValue(data.resortValue > 0 ? data.resortValue : ResortValue.FromSpentCoins(SpentCoins(data, world)));
+
+            waveManager.Restore(data.wave, data.completedWaves);
         }
 
         // Coins a save without Resort Value had spent: its bought plots and the upgrades of its buildings.
-        private IEnumerable<int> SpentCoins(SaveData data)
+        private IEnumerable<int> SpentCoins(SaveData data, GameWorldController world)
         {
             var plots = buildingSystem.Plots;
             foreach (int index in data.boughtPlots)
@@ -103,15 +119,16 @@ namespace ResortEmpire.Save
 
             foreach (var saved in data.buildings)
             {
-                var building = FindBuilding(saved.spotIndex);
+                var building = world != null ? world.FindBuilding(saved.spotIndex) : null;
                 if (building != null) yield return building.SpentOnUpgrades;
             }
         }
 
-        private SaveData Capture()
+        private SaveData Capture(GameWorldController world)
         {
             var data = new SaveData
             {
+                version = SaveData.CurrentVersion,
                 coins = _coinWallet != null ? _coinWallet.Balance : 0,
                 gems = _gemWallet != null ? _gemWallet.Balance : 0,
                 energy = _energyWallet != null ? _energyWallet.Balance : 0,
@@ -127,37 +144,22 @@ namespace ResortEmpire.Save
                 if (plots[i].State == PlotState.Unlocked) data.boughtPlots.Add(i);
             }
 
-            var world = GameWorldController.Instance;
-            if (world == null) return data;
-
             foreach (var spot in world.BuildingSpots)
             {
                 if (spot.IsOccupied && spot.Building.TryGetComponent(out Building building))
-                    data.buildings.Add(new SavedBuilding(spot.Index, building.Level));
+                    data.buildings.Add(new SavedBuilding(spot.Index, building.Level, building.HasWorker, building.BoostTimeLeft, building.BoostServiceMultiplier));
             }
 
+            data.wave = waveManager.Capture();
             return data;
         }
 
         private void Save()
         {
-            if (!enabled || buildingSystem == null || waveManager == null) return;
-            _secondsSinceSave = 0f;
-            SaveStorage.Write(Capture(), _path);
-        }
-
-        private static Building FindBuilding(int spotIndex)
-        {
             var world = GameWorldController.Instance;
-            if (world == null) return null;
-
-            foreach (var spot in world.BuildingSpots)
-            {
-                if (spot.Index == spotIndex && spot.IsOccupied && spot.Building.TryGetComponent(out Building building))
-                    return building;
-            }
-
-            return null;
+            if (!_loaded || world == null) return;
+            _secondsSinceSave = 0f;
+            SaveStorage.Write(Capture(world), _path);
         }
     }
 }
