@@ -61,8 +61,8 @@ namespace ResortEmpire.World
             Sail(Phase.SailingIn, _dockPosition, seconds);
         }
 
-        /// <summary>Ends the sail at once and lies at the dock, e.g. when the debug panel skips the arrival.</summary>
-        public void DockNow()
+        /// <summary>Puts the ship at the dock right away, e.g. when a saved wave continues during the arrival.</summary>
+        public void Dock()
         {
             _phase = Phase.Docked;
             _position = _dockPosition;
