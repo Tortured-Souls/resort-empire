@@ -141,6 +141,51 @@ namespace ResortEmpire.World
             WorkersChanged?.Invoke(Workers);
         }
 
+        /// <summary>
+        /// Debug panel only (SCRUM-140): sets the last completed wave, an earlier one too, unlike
+        /// <see cref="Restore"/>. Buildings on plots that unlock later are pulled down together with
+        /// their workers, so the resort looks as it could at that wave. Coins and energy stay.
+        /// </summary>
+        /// <param name="completedWaves">Number of the last completed wave.</param>
+        /// <param name="resetLevels">Also take every remaining building back to level 1.</param>
+        public void DebugSetCompletedWaves(int completedWaves, bool resetLevels = false)
+        {
+            _completedWaves = Mathf.Max(0, completedWaves);
+            if (purchasePanel != null) purchasePanel.Hide();
+            if (workerPanel != null) workerPanel.Hide();
+
+            foreach (var plot in plots)
+            {
+                if (plot.State != PlotState.Unlocked || plot.UnlockAfterWave <= _completedWaves) continue;
+                if (plot.Spot.IsOccupied && plot.Spot.Building.TryGetComponent(out Building building))
+                    RemoveBuilding(building);
+                plot.Demolish();
+            }
+
+            // One worker fewer than buildings: the extra ones leave the most recently built buildings.
+            int extraWorkers = -Workers;
+            foreach (var building in _buildings)
+            {
+                if (building.HasWorker) extraWorkers++;
+            }
+
+            for (int i = _buildings.Count - 1; i >= 0 && extraWorkers > 0; i--)
+            {
+                if (!_buildings[i].HasWorker) continue;
+                _buildings[i].SetWorker(false);
+                extraWorkers--;
+            }
+
+            if (resetLevels)
+            {
+                foreach (var building in _buildings) building.DebugResetLevel();
+                _suggestedLevel.Clear();
+            }
+
+            RefreshPlots();
+            WorkersChanged?.Invoke(Workers);
+        }
+
         /// <summary>Called by the wave manager when <paramref name="wave"/> (1-based) is finished.</summary>
         public void CompleteWave(int wave)
         {
@@ -198,6 +243,15 @@ namespace ResortEmpire.World
         {
             _buildings.Add(building);
             Subscribe(building);
+        }
+
+        private void RemoveBuilding(Building building)
+        {
+            building.Clicked -= OnBuildingClicked;
+            building.QueueWarningStarted -= OnQueueWarningStarted;
+            _buildings.Remove(building);
+            _suggestedLevel.Remove(building);
+            _slowServiceShownAt.Remove(building);
         }
 
         private void Subscribe(Building building)

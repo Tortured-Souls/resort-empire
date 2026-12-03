@@ -273,12 +273,14 @@ namespace ResortEmpire.World
 
         /// <summary>
         /// Continues as if <paramref name="wave"/> - 1 waves were completed, the way a saved game is
-        /// loaded: the next started wave is <paramref name="wave"/> and its plots are unlocked.
+        /// loaded: the next started wave is <paramref name="wave"/> and its plots are unlocked. Going
+        /// back pulls down the buildings of later plots; <paramref name="resetLevels"/> also takes the
+        /// remaining buildings back to level 1.
         /// </summary>
-        public bool DebugGoToWave(int wave)
+        public bool DebugGoToWave(int wave, bool resetLevels = false)
         {
             if (_state != WaveState.AwaitingWave || wave < 1) return false;
-            if (buildingSystem != null) buildingSystem.Restore(wave - 1, Array.Empty<int>());
+            if (buildingSystem != null) buildingSystem.DebugSetCompletedWaves(wave - 1, resetLevels);
             _wave = wave - 1;
             return true;
         }

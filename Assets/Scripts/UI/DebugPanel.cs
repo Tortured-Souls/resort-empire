@@ -26,6 +26,7 @@ namespace ResortEmpire.UI
         private EnergyWallet _energy;
         private bool _open;
         private int _targetWave = 1;
+        private bool _resetLevels;
         private GUIStyle _label;
         private GUIStyle _toggle;
         private StartWaveButton _startWave;
@@ -104,9 +105,10 @@ namespace ResortEmpire.UI
             if (GUILayout.Button("-", GUILayout.Width(32f))) _targetWave = Mathf.Max(1, _targetWave - 1);
             GUILayout.Label($"Wave {_targetWave}", _label, GUILayout.Width(70f));
             if (GUILayout.Button("+", GUILayout.Width(32f))) _targetWave++;
-            if (GUILayout.Button("Go to wave")) _waves.DebugGoToWave(_targetWave);
-            GUI.enabled = true;
+            if (GUILayout.Button("Go to wave")) _waves.DebugGoToWave(_targetWave, _resetLevels);
             GUILayout.EndHorizontal();
+            _resetLevels = GUILayout.Toggle(_resetLevels, "Reset buildings to level 1");
+            GUI.enabled = true;
 
             Section("Speed");
             GUILayout.BeginHorizontal();
