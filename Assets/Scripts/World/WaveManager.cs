@@ -29,25 +29,11 @@ namespace ResortEmpire.World
         [Tooltip("Satisfaction model that rates the wave; the rating sets the rewards (§4.4, §4.8).")]
         [SerializeField] private SatisfactionSettings satisfaction = SatisfactionSettings.Default;
 
-        // Wave table of the build document (§4.8). Each row holds the guests on the ship, then the units
-        // of each need in NeedType order (Rooms, Drinks, Food, Relax, Ocean View). A guest carries about two needs.
-        private static readonly int[][] WaveTable =
-        {
-            new[] { 12, 8, 8, 6, 0, 0 },
-            new[] { 18, 12, 16, 10, 0, 0 },
-            new[] { 24, 16, 18, 14, 0, 0 },
-            new[] { 26, 16, 18, 14, 8, 0 },
-            new[] { 34, 20, 22, 18, 16, 0 },
-            new[] { 40, 25, 28, 22, 20, 0 },
-            new[] { 42, 25, 28, 22, 20, 10 },
-            new[] { 52, 31, 35, 28, 25, 16 }
-        };
-
         private readonly List<CasualTourist> _guests = new();
         private readonly List<Building> _buildings = new();
         private readonly HashSet<NeedType> _servedNeeds = new();
         private readonly List<NeedType> _guestNeeds = new();
-        private readonly int[] _needUnits = new int[WaveTable[0].Length - 1];
+        private readonly int[] _needUnits = new int[WaveForecast.NeedCount];
         private readonly List<Need> _waveNeeds = new();
         private WaveState _state = WaveState.AwaitingWave;
         private GameWorldController _world;
@@ -147,6 +133,25 @@ namespace ResortEmpire.World
         {
             if (_state != WaveState.AwaitingWave) return;
             _wave = Mathf.Max(0, completedWaves);
+        }
+
+        /// <summary>
+        /// Guests and need units of the next wave with the buildings on the island now (SCRUM-162).
+        /// A building bought before the wave starts adds its need to the forecast.
+        /// </summary>
+        public WaveForecast ForecastNextWave()
+        {
+            var served = new HashSet<NeedType>();
+            if (_world == null) _world = GameWorldController.Instance;
+            if (_world != null)
+            {
+                foreach (var spot in _world.BuildingSpots)
+                {
+                    if (spot.IsOccupied && spot.Building.TryGetComponent(out Building building)) served.Add(building.ServedNeed);
+                }
+            }
+
+            return WaveForecast.For(_wave + 1, served, demandGrowthPerWave);
         }
 
         /// <summary>
@@ -423,19 +428,12 @@ namespace ResortEmpire.World
             }
         }
 
-        // Reads the guests and need units of the wave from the wave table. Waves after its last row grow
-        // by demand_growth_per_wave. WR9: a need whose building is not on the island is never spawned.
-        // The guest would wait for that service forever and the wave could never end.
+        // Takes the guests and need units of the wave from its forecast (wave table §4.8, WR9).
         private void PlanWave()
         {
-            int row = Mathf.Min(_wave, WaveTable.Length) - 1;
-            float growth = Mathf.Pow(1f + demandGrowthPerWave, _wave - 1 - row);
-            _waveGuests = Mathf.RoundToInt(WaveTable[row][0] * growth);
-            for (int need = 0; need < _needUnits.Length; need++)
-            {
-                int units = Mathf.RoundToInt(WaveTable[row][need + 1] * growth);
-                _needUnits[need] = _servedNeeds.Contains((NeedType)need) ? Mathf.Min(units, _waveGuests) : 0;
-            }
+            var forecast = WaveForecast.For(_wave, _servedNeeds, demandGrowthPerWave);
+            _waveGuests = forecast.Guests;
+            for (int need = 0; need < _needUnits.Length; need++) _needUnits[need] = forecast.Units[need];
         }
 
         // Deals the need units out to the guests in turn. Unit u goes to guest u % _waveGuests, so no

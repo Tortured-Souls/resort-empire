@@ -24,6 +24,7 @@ namespace ResortEmpire.UI
         [SerializeField] private Sprite coinIcon;
         [SerializeField] private Sprite gemIcon;
         [SerializeField] private Sprite energyIcon;
+        [Tooltip("Card of the notification toast; the counters share its look.")]
         [SerializeField] private Sprite counterBackground;
 
         [SerializeField] private int coins;
@@ -41,6 +42,7 @@ namespace ResortEmpire.UI
         private const float PillInset = 22f;
         private const float TextLeft = 64f;
         private const float TextRight = 20f;
+        private const float CardScale = 2f;
         private const float FontSize = 28f;
         private const float MinFontSize = 14f;
         private const float MaxCounterWidth = 240f;
@@ -99,7 +101,7 @@ namespace ResortEmpire.UI
         private const string CoinIconPath = "Assets/Art/UI/CoinIcon.png";
         private const string GemIconPath = "Assets/Art/UI/GemIcon.png";
         private const string EnergyIconPath = "Assets/Art/UI/EnergyIcon.png";
-        private const string CounterBackgroundPath = "Assets/Art/UI/CounterBackground.png";
+        private const string CounterBackgroundPath = "Assets/Art/UI/Card.png";
 
         // Fills in missing icon references so the counters never fall back to a blank white Image.
         private void OnValidate()
@@ -130,10 +132,8 @@ namespace ResortEmpire.UI
             var backgroundImage = background.GetComponent<Image>();
             backgroundImage.sprite = counterBackground;
             backgroundImage.type = Image.Type.Sliced;
-            // The sprite is drawn at 2x so its rounded ends stay crisp at the 56 unit counter height.
-            backgroundImage.pixelsPerUnitMultiplier = counterBackground != null
-                ? counterBackground.rect.height / CounterHeight
-                : 1f;
+            // Same card and scale as the notification toast, so both have the same outline (SCRUM-162).
+            backgroundImage.pixelsPerUnitMultiplier = CardScale;
 
             var iconObject = new GameObject(iconName, typeof(RectTransform), typeof(Image));
             var iconRect = (RectTransform)iconObject.transform;
