@@ -31,6 +31,13 @@ namespace ResortEmpire.World
 
         private readonly List<Building> _buildings = new();
         private readonly Dictionary<Building, int> _suggestedLevel = new();
+        private readonly Dictionary<Building, float> _slowServiceShownAt = new();
+
+        /// <summary>
+        /// Seconds before the slow service toast of the same building may show again. A queue that
+        /// goes 3, 2, 3 would otherwise repeat it every few seconds; the badge still shows at once (SCRUM-165).
+        /// </summary>
+        public const float SlowServiceToastCooldown = 20f;
         private int _completedWaves;
         private bool _upgradesAllowed = true;
 
@@ -118,7 +125,11 @@ namespace ResortEmpire.World
             WorkersChanged?.Invoke(Workers);
         }
 
-        /// <summary>Rebuilds a saved resort: marks waves as completed and places bought plots for free.</summary>
+        /// <summary>
+        /// Rebuilds a saved resort: marks waves as completed and places bought plots for free. Each
+        /// bought building comes with its worker, as when it was bought; <see cref="RestoreWorkers"/>
+        /// then moves the workers to where the player left them.
+        /// </summary>
         /// <param name="completedWaves">Number of the last completed wave.</param>
         /// <param name="boughtPlots">Indices into <see cref="Plots"/> of the plots the player owns.</param>
         public void Restore(int completedWaves, IEnumerable<int> boughtPlots)
@@ -127,11 +138,23 @@ namespace ResortEmpire.World
             foreach (int index in boughtPlots)
             {
                 if (index < 0 || index >= plots.Count) continue;
-                if (plots[index].TryBuild(out var building)) _buildings.Add(building);
+                if (!plots[index].TryBuild(out var building)) continue;
+                AddBuilding(building);
+                building.SetWorker(true);
             }
 
             RefreshPlots();
             WorkersChanged?.Invoke(Workers);
+        }
+
+        /// <summary>Puts the workers back into the saved buildings; every other building is left without one.</summary>
+        /// <param name="staffed">Buildings that had a worker when the game was saved.</param>
+        public void RestoreWorkers(ICollection<Building> staffed)
+        {
+            foreach (var building in _buildings) building.SetWorker(staffed.Contains(building));
+
+            WorkersChanged?.Invoke(Workers);
+            if (workerPanel != null) workerPanel.Refresh();
         }
 
         /// <summary>Called by the wave manager when <paramref name="wave"/> (1-based) is finished.</summary>
@@ -201,6 +224,8 @@ namespace ResortEmpire.World
 
         private void OnQueueWarningStarted(Building building)
         {
+            if (!SlowServiceToastDue(building, Time.time)) return;
+
             int episode = building.QueueEpisode;
             Notifications.ShowQueueWarning($"{building.DisplayName}: slow service",
                 $"At least {Building.QueueWarningThreshold} guests are waiting.",
@@ -208,6 +233,16 @@ namespace ResortEmpire.World
                     && building.NeedsQueueWarning && building.QueueEpisode == episode,
                 HasWorkerToMove,
                 () => MoveRandomWorkerTo(building));
+        }
+
+        // True when the slow service toast of building may show now; remembers the time if so.
+        private bool SlowServiceToastDue(Building building, float now)
+        {
+            if (_slowServiceShownAt.TryGetValue(building, out float shownAt) && now - shownAt < SlowServiceToastCooldown)
+                return false;
+
+            _slowServiceShownAt[building] = now;
+            return true;
         }
 
         private bool HasWorkerToMove()
@@ -241,12 +276,9 @@ namespace ResortEmpire.World
             if (!CanUpgrade(building) || !_buildings.Contains(building)) return false;
 
             int price = building.UpgradePrice;
-            if (!wallet.TrySpendCoins(price)) return false;
-            if (!building.TryUpgrade())
-            {
-                wallet.AddCoins(price);
-                return false;
-            }
+            // Paid only after the upgrade succeeded, so a failed one is never counted as spent.
+            if (!wallet.CanAfford(price) || !building.TryUpgrade()) return false;
+            wallet.TrySpendCoins(price);
 
             BuildingUpgraded?.Invoke(building);
             Notifications.Show(building.DisplayName, $"Upgraded to level {building.Level}!");

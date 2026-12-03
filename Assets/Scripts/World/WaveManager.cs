@@ -45,6 +45,7 @@ namespace ResortEmpire.World
         private int _waveGuests;
         private float _arrivalElapsed;
         private bool _arrivalOpen;
+        private NeedQueueMonitor _queues;
 
         /// <summary>Raised with the previous and the new state.</summary>
         public event Action<WaveState, WaveState> StateChanged;
@@ -80,6 +81,31 @@ namespace ResortEmpire.World
         /// paid out on <see cref="ClaimRewards"/>. Null before the first wave is resolved.
         /// </summary>
         public WaveReport Report => _report;
+
+        /// <summary>Raised when the queue state of a need changes; "Ok" again when a wave starts or ends.</summary>
+        public event Action<NeedType, QueueState> QueueStateChanged;
+
+        /// <summary>Queue state of <paramref name="need"/> in the running wave, "Ok" outside a wave.</summary>
+        public QueueState QueueStateOf(NeedType need) => Queues.StateOf(need);
+
+        /// <summary>Guests waiting in the queues of <paramref name="need"/>, not counting those inside.</summary>
+        public int QueueLengthOf(NeedType need) => Queues.WaitingFor(need);
+
+        private NeedQueueMonitor Queues
+        {
+            get
+            {
+                if (_queues != null) return _queues;
+                _queues = new NeedQueueMonitor(Notifications.Show);
+                _queues.StateChanged += (need, state) => QueueStateChanged?.Invoke(need, state);
+                // Queues only matter during a wave; back to "Ok" once the resort awaits the next one.
+                StateChanged += (_, next) =>
+                {
+                    if (next == WaveState.AwaitingWave) _queues.Reset();
+                };
+                return _queues;
+            }
+        }
 
         private void Start()
         {
@@ -123,6 +149,102 @@ namespace ResortEmpire.World
         }
 
         /// <summary>
+        /// Records the running wave for the save: phase, arrival timer, guests and the queues and
+        /// visitor slots of the buildings. A paused wave is recorded as active, so it continues
+        /// right away when the game is opened again.
+        /// </summary>
+        /// <returns>The snapshot; its state is AWAITING_WAVE between waves.</returns>
+        public WaveSnapshot Capture()
+        {
+            var snapshot = new WaveSnapshot
+            {
+                wave = _wave,
+                state = _state == WaveState.WavePaused ? WaveState.WaveActive : _state,
+                arrivalElapsed = _arrivalElapsed,
+                arrivalOpen = _arrivalOpen
+            };
+            if (!snapshot.HasWave || _world == null) return snapshot;
+
+            var guestIndex = new Dictionary<GameObject, int>();
+            foreach (var guest in _guests)
+            {
+                if (guest == null) continue;
+                guestIndex[guest.gameObject] = snapshot.guests.Count;
+                snapshot.guests.Add(new GuestSnapshot
+                {
+                    position = guest.transform.position,
+                    state = guest.StateMachine.Current,
+                    targetSpot = _world.SpotIndexOf(guest.Target),
+                    serviceProgress = guest.ServiceProgress,
+                    needs = new List<Need>(guest.Needs.Needs)
+                });
+            }
+
+            foreach (var building in _buildings)
+            {
+                if (building == null) continue;
+                var occupancy = new BuildingOccupancy { spotIndex = _world.SpotIndexOf(building) };
+                foreach (var visitor in building.QueuedVisitors) occupancy.queue.Add(IndexOf(visitor, guestIndex));
+                foreach (var visitor in building.VisitorSlots) occupancy.visitorSlots.Add(IndexOf(visitor, guestIndex));
+                snapshot.buildings.Add(occupancy);
+            }
+
+            return snapshot;
+        }
+
+        /// <summary>
+        /// Continues the wave the game was closed in, right where it stopped. Call after the
+        /// buildings are restored. A snapshot without a wave only sets the wave count.
+        /// </summary>
+        /// <param name="snapshot">The saved wave.</param>
+        /// <param name="completedWaves">Number of the last completed wave.</param>
+        public void Restore(WaveSnapshot snapshot, int completedWaves)
+        {
+            if (snapshot == null || !snapshot.HasWave || !enabled)
+            {
+                ResumeFrom(completedWaves);
+                return;
+            }
+
+            RemoveGuests();
+            CollectServices();
+            _wave = snapshot.wave;
+            _arrivalElapsed = snapshot.arrivalElapsed;
+            _arrivalOpen = snapshot.arrivalOpen;
+
+            var guestObjects = new List<GameObject>();
+            foreach (var saved in snapshot.guests)
+            {
+                var guest = Instantiate(guestPrefab, saved.position, Quaternion.identity, guestContainer);
+                guest.Needs.Restore(saved.needs);
+                _guests.Add(guest);
+                guestObjects.Add(guest.gameObject);
+            }
+
+            foreach (var occupancy in snapshot.buildings)
+            {
+                var building = _world.FindBuilding(occupancy.spotIndex);
+                if (building == null) continue;
+                building.RestoreOccupants(GuestsAt(occupancy.queue, guestObjects), GuestsAt(occupancy.visitorSlots, guestObjects));
+            }
+
+            for (int i = 0; i < snapshot.guests.Count; i++)
+            {
+                var saved = snapshot.guests[i];
+                _guests[i].RestoreVisit(_buildings, saved.position, saved.state, _world.FindBuilding(saved.targetSpot), saved.serviceProgress);
+            }
+
+            if (_arrivalOpen && snapshot.state == WaveState.WaveActive) _ship.Dock();
+            SetState(snapshot.state);
+            if (snapshot.state == WaveState.WaveComplete)
+            {
+                _report = CreateReport();
+                OfferRewards();
+            }
+            else if (snapshot.state == WaveState.Upgrade) OfferUpgrade();
+        }
+
+        /// <summary>
         /// Player action from AWAITING_WAVE: the cruise ship sails in with the next wave of guests.
         /// Returns false in any other state.
         /// </summary>
@@ -131,6 +253,7 @@ namespace ResortEmpire.World
             if (_state != WaveState.AwaitingWave) return false;
 
             CollectServices();
+            Queues.Reset();
             _wave++;
             PlanWave();
             _arrivalElapsed = 0f;
@@ -153,9 +276,7 @@ namespace ResortEmpire.World
             // the report replays it. It also opens the area unlock (S9) for UPGRADE.
             buildingSystem.CompleteWave(_wave);
             SetState(WaveState.Upgrade);
-            // Until the upgrade suggestion (SCRUM-154) listens, there is nothing to upgrade or skip.
-            if (UpgradeOffered != null) UpgradeOffered.Invoke();
-            else FinishUpgrade();
+            OfferUpgrade();
             return true;
         }
 
@@ -186,6 +307,7 @@ namespace ResortEmpire.World
                     break;
 
                 case WaveState.WaveActive:
+                    Queues.Tick(_buildings, _arrivalOpen, Time.deltaTime);
                     if (_arrivalOpen) TickArrival(Time.deltaTime);
                     else if (AllGuestsServed()) SetState(WaveState.WaveResolving);
                     break;
@@ -286,9 +408,31 @@ namespace ResortEmpire.World
         {
             _report = CreateReport();
             SetState(WaveState.WaveComplete);
-            // Until the wave report (SCRUM-172) listens, there is nothing to show before claiming.
+            OfferRewards();
+        }
+
+        // Until the wave report (SCRUM-172) listens, there is nothing to show before claiming.
+        private void OfferRewards()
+        {
             if (WaveCompleted != null) WaveCompleted.Invoke();
             else ClaimRewards();
+        }
+
+        // Until the upgrade suggestion (SCRUM-154) listens, there is nothing to upgrade or skip.
+        private void OfferUpgrade()
+        {
+            if (UpgradeOffered != null) UpgradeOffered.Invoke();
+            else FinishUpgrade();
+        }
+
+        private static int IndexOf(GameObject visitor, Dictionary<GameObject, int> guestIndex) =>
+            visitor != null && guestIndex.TryGetValue(visitor, out int index) ? index : WaveSnapshot.NoSpot;
+
+        private static List<GameObject> GuestsAt(List<int> indices, List<GameObject> guests)
+        {
+            var result = new List<GameObject>(indices.Count);
+            foreach (int index in indices) result.Add(index >= 0 && index < guests.Count ? guests[index] : null);
+            return result;
         }
 
         // Rating and rewards of the wave (build document §4.4, §4.6, §4.8). Every guest has been
@@ -308,6 +452,7 @@ namespace ResortEmpire.World
             };
             report.CoinsEarned = CoinWallet.RewardForWave(_waveNeeds.Count, report.Stars, report.IsPerfect);
             report.EnergyEarned = EnergyWallet.RewardForStars(report.Stars);
+            report.ResortValueGained = ResortValue.BonusForWave(report.IsPerfect);
             return report;
         }
 
@@ -320,8 +465,15 @@ namespace ResortEmpire.World
             if (_coinWallet == null) _coinWallet = FindAnyObjectByType<CoinWallet>();
             if (_energyWallet == null) _energyWallet = FindAnyObjectByType<EnergyWallet>();
 
-            if (_coinWallet != null) _coinWallet.AddCoins(report.CoinsEarned);
-            else Debug.LogWarning($"No {nameof(CoinWallet)} in the scene, {report.CoinsEarned} coins of wave {report.Wave} are lost.", this);
+            if (_coinWallet != null)
+            {
+                _coinWallet.AddCoins(report.CoinsEarned);
+                ResortValue.Of(_coinWallet).Add(report.ResortValueGained);
+            }
+            else
+            {
+                Debug.LogWarning($"No {nameof(CoinWallet)} in the scene, {report.CoinsEarned} coins of wave {report.Wave} are lost.", this);
+            }
 
             if (_energyWallet != null) _energyWallet.AddEnergy(report.EnergyEarned);
             else Debug.LogWarning($"No {nameof(EnergyWallet)} in the scene, {report.EnergyEarned} Energy of wave {report.Wave} is lost.", this);
