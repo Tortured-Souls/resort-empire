@@ -2723,6 +2723,7 @@ MonoBehaviour:
   coinIcon: {fileID: 21300000, guid: 031f56dcaf384eeca48284e71ce11e6f, type: 3}
   gemIcon: {fileID: 21300000, guid: 88425be9691d40c882f0d76c385897c8, type: 3}
   energyIcon: {fileID: 21300000, guid: dcf1330c1d954e5d91d4f4b22a953d64, type: 3}
+  resortValueIcon: {fileID: 21300000, guid: 70d5d020460d62b4e9526d0dcdb438b7, type: 3}
   counterBackground: {fileID: 21300000, guid: 6d0a2e98ac6c54a35919255668a37505, type: 3}
   coins: 0
   coinWallet: {fileID: 2057164495}
@@ -2772,6 +2773,7 @@ RectTransform:
   - {fileID: 866799443}
   - {fileID: 64929048}
   - {fileID: 94902048}
+  - {fileID: 1297014763}
   m_Father: {fileID: 744083733}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
@@ -5113,7 +5115,7 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 2119895987}
+  m_Father: {fileID: 746571241}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
@@ -7470,7 +7472,6 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 144386484}
-  - {fileID: 1297014763}
   m_Father: {fileID: 744083733}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
