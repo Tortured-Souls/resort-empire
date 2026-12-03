@@ -318,19 +318,28 @@ namespace ResortEmpire.World
             if (workerFigure != null) workerFigure.enabled = _hasWorker;
         }
 
-        // "+N" right behind the last visible guest while more guests wait than are shown.
+        /// <summary>
+        /// Local bounds of the building picture (the collider footprint without a sprite); badges
+        /// over the building are placed from it.
+        /// </summary>
+        public Bounds BodyBounds
+        {
+            get
+            {
+                if (TryGetComponent(out SpriteRenderer body) && body.sprite != null) return body.localBounds;
+                if (TryGetComponent(out BoxCollider2D footprint)) return new Bounds(footprint.offset, footprint.size);
+                return default;
+            }
+        }
+
+        // "+N" bubble in the corner of the building while more guests wait than are shown.
         private void RefreshOverflowLabel()
         {
             int hidden = HiddenQueueCount;
-            if (hidden <= 0)
-            {
-                if (_overflowLabel != null) _overflowLabel.gameObject.SetActive(false);
-                return;
-            }
+            if (hidden <= 0 && _overflowLabel == null) return;
 
             if (_overflowLabel == null) _overflowLabel = QueueOverflowLabel.Create(this);
-            _overflowLabel.gameObject.SetActive(true);
-            _overflowLabel.Show(hidden, QueueSlot(visibleQueue));
+            _overflowLabel.Show(hidden);
         }
 
         private void RefreshQueueWarning()
