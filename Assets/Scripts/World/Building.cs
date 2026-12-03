@@ -93,6 +93,17 @@ namespace ResortEmpire.World
 
         /// <summary>Coins needed for the next level, 0 at max level.</summary>
         public int UpgradePrice => CanUpgrade && level - 1 < upgradePrices.Length ? Mathf.Max(0, upgradePrices[level - 1]) : 0;
+
+        /// <summary>Coins all upgrades up to the current level cost together.</summary>
+        public int SpentOnUpgrades
+        {
+            get
+            {
+                int total = 0;
+                for (int i = 0; i < level - 1 && i < upgradePrices.Length; i++) total += Mathf.Max(0, upgradePrices[i]);
+                return total;
+            }
+        }
         /// <summary>Capacity of this building at <paramref name="buildingLevel"/> (1..<see cref="MaxLevel"/>).</summary>
         public int CapacityAt(int buildingLevel) =>
             buildingLevel <= capacityPerLevel.Length ? Mathf.Max(1, capacityPerLevel[buildingLevel - 1]) : capacity;

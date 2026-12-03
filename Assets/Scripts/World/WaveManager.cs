@@ -338,6 +338,7 @@ namespace ResortEmpire.World
             };
             report.CoinsEarned = CoinWallet.RewardForWave(_waveNeeds.Count, report.Stars, report.IsPerfect);
             report.EnergyEarned = EnergyWallet.RewardForStars(report.Stars);
+            report.ResortValueGained = ResortValue.BonusForWave(report.IsPerfect);
             return report;
         }
 
@@ -350,8 +351,15 @@ namespace ResortEmpire.World
             if (_coinWallet == null) _coinWallet = FindAnyObjectByType<CoinWallet>();
             if (_energyWallet == null) _energyWallet = FindAnyObjectByType<EnergyWallet>();
 
-            if (_coinWallet != null) _coinWallet.AddCoins(report.CoinsEarned);
-            else Debug.LogWarning($"No {nameof(CoinWallet)} in the scene, {report.CoinsEarned} coins of wave {report.Wave} are lost.", this);
+            if (_coinWallet != null)
+            {
+                _coinWallet.AddCoins(report.CoinsEarned);
+                ResortValue.Of(_coinWallet).Add(report.ResortValueGained);
+            }
+            else
+            {
+                Debug.LogWarning($"No {nameof(CoinWallet)} in the scene, {report.CoinsEarned} coins of wave {report.Wave} are lost.", this);
+            }
 
             if (_energyWallet != null) _energyWallet.AddEnergy(report.EnergyEarned);
             else Debug.LogWarning($"No {nameof(EnergyWallet)} in the scene, {report.EnergyEarned} Energy of wave {report.Wave} is lost.", this);
