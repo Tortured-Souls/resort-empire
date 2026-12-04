@@ -67,6 +67,7 @@ namespace ResortEmpire.World
         private Color _baseColor = Color.white;
         private float _boostTimeLeft;
         private float _boostServiceMultiplier = 1f;
+        private bool _boostPaused;
         private readonly List<GameObject> _queue = new();
         private int _visitorCount;
         private bool _hasWorker;
@@ -131,6 +132,12 @@ namespace ResortEmpire.World
 
         /// <summary>Seconds left of the running boost, 0 without one.</summary>
         public float BoostTimeLeft => _boostTimeLeft;
+
+        /// <summary>
+        /// Stops or resumes the countdown of a running boost, e.g. while the wave is paused. The boost
+        /// keeps its effect and the seconds it has left.
+        /// </summary>
+        public void SetBoostPaused(bool paused) => _boostPaused = paused;
 
         /// <summary>
         /// Seconds to serve one guest at the current <see cref="Utilization"/> and boost.
@@ -388,7 +395,7 @@ namespace ResortEmpire.World
 
         protected virtual void Update()
         {
-            if (!IsBoosted) return;
+            if (!IsBoosted || _boostPaused) return;
 
             _boostTimeLeft -= Time.deltaTime;
             if (_boostTimeLeft > 0f) return;

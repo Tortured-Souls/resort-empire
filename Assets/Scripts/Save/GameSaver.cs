@@ -106,6 +106,15 @@ namespace ResortEmpire.Save
                 resortValue.SetValue(data.resortValue > 0 ? data.resortValue : ResortValue.FromSpentCoins(SpentCoins(data, world)));
 
             waveManager.Restore(data.wave, data.completedWaves);
+
+            // After the wave: restoring it may enter WAVE_INCOMING, which clears the boosts of the wave.
+            var boosts = FindAnyObjectByType<BoostSystem>();
+            if (boosts == null || !data.wave.HasWave) return;
+            foreach (var saved in data.buildings)
+            {
+                var building = world != null ? world.FindBuilding(saved.spotIndex) : null;
+                if (saved.boostUsedThisWave || saved.boostSecondsLeft > 0f) boosts.MarkUsedThisWave(building);
+            }
         }
 
         // Coins a save without Resort Value had spent: its bought plots and the upgrades of its buildings.
@@ -144,10 +153,15 @@ namespace ResortEmpire.Save
                 if (plots[i].State == PlotState.Unlocked) data.boughtPlots.Add(i);
             }
 
+            var boosts = FindAnyObjectByType<BoostSystem>();
             foreach (var spot in world.BuildingSpots)
             {
-                if (spot.IsOccupied && spot.Building.TryGetComponent(out Building building))
-                    data.buildings.Add(new SavedBuilding(spot.Index, building.Level, building.HasWorker, building.BoostTimeLeft, building.BoostServiceMultiplier));
+                if (!spot.IsOccupied || !spot.Building.TryGetComponent(out Building building)) continue;
+                var saved = new SavedBuilding(spot.Index, building.Level, building.HasWorker, building.BoostTimeLeft, building.BoostServiceMultiplier)
+                {
+                    boostUsedThisWave = boosts != null && boosts.WasUsedThisWave(building)
+                };
+                data.buildings.Add(saved);
             }
 
             data.wave = waveManager.Capture();
