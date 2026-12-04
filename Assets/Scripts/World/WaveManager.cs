@@ -85,8 +85,9 @@ namespace ResortEmpire.World
         public IReadOnlyList<CasualTourist> Guests => _guests;
 
         /// <summary>
-        /// Result of the last resolved wave: its satisfaction, rating and the coins and Energy
-        /// paid out on <see cref="ClaimRewards"/>. Null before the first wave is resolved.
+        /// Result of the last resolved wave: guests served, satisfaction, the breakdown per need
+        /// and the coins and Energy paid out on <see cref="ClaimRewards"/>. Null before the first
+        /// wave is resolved.
         /// </summary>
         public WaveReport Report => _report;
 
@@ -474,7 +475,7 @@ namespace ResortEmpire.World
             OfferRewards();
         }
 
-        // Until the wave report (SCRUM-172) listens, there is nothing to show before claiming.
+        // Without the wave report panel in the scene there is nothing to show before claiming.
         private void OfferRewards()
         {
             if (WaveCompleted != null) WaveCompleted.Invoke();
@@ -498,21 +499,21 @@ namespace ResortEmpire.World
             return result;
         }
 
-        // Rating and rewards of the wave (build document §4.4, §4.6, §4.8). Every guest has been
-        // served, so the units of the wave are all the needs its guests carried.
+        // Rating, breakdown and rewards of the wave (build document §4.4, §4.6, §4.8).
         private WaveReport CreateReport()
         {
             _waveNeeds.Clear();
+            int guestsTotal = 0;
+            int guestsServed = 0;
             foreach (var guest in _guests)
             {
-                if (guest != null) _waveNeeds.AddRange(guest.Needs.Needs);
+                if (guest == null) continue;
+                guestsTotal++;
+                if (guest.StateMachine.Is(NpcState.Completed)) guestsServed++;
+                _waveNeeds.AddRange(guest.Needs.Needs);
             }
 
-            var report = new WaveReport
-            {
-                Wave = _wave,
-                Satisfaction = WaveSatisfaction.Calculate(_waveNeeds, satisfaction)
-            };
+            var report = WaveReportBuilder.Create(_wave, guestsServed, guestsTotal, _waveNeeds, satisfaction);
             report.CoinsEarned = CoinWallet.RewardForWave(_waveNeeds.Count, report.Stars, report.IsPerfect);
             report.EnergyEarned = EnergyWallet.RewardForStars(report.Stars);
             report.ResortValueGained = ResortValue.BonusForWave(report.IsPerfect);
