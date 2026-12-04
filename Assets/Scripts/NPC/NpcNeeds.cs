@@ -37,6 +37,14 @@ namespace ResortEmpire.NPC
             foreach (var type in types) needs.Add(new Need(type));
         }
 
+        /// <summary>Replaces the needs with saved ones, keeping their waiting times and completion.</summary>
+        /// <param name="saved">Needs read from a save.</param>
+        public void Restore(IEnumerable<Need> saved)
+        {
+            needs.Clear();
+            needs.AddRange(saved);
+        }
+
         internal void CompleteCurrent()
         {
             var need = Current;
