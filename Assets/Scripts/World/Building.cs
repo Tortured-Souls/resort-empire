@@ -22,6 +22,16 @@ namespace ResortEmpire.World
 
         internal const int QueueWarningThreshold = 3;
 
+        /// <summary>Where a visitor shows while using the building, sitting or standing.</summary>
+        [Serializable]
+        public struct VisitorPivot
+        {
+            public Transform point;
+
+            [Tooltip("The visitor stands here instead of sitting.")]
+            public bool standing;
+        }
+
         [SerializeField] private string displayName = "Building";
         [SerializeField] private Transform entrance;
         [SerializeField, Min(1)] private int capacity = 1;
@@ -42,13 +52,12 @@ namespace ResortEmpire.World
         [Tooltip("Worker standing at the building; hidden while nobody works here.")]
         [SerializeField] private SpriteRenderer workerFigure;
         [SerializeField] private Vector2 queueStep = new(-0.3f, -0.2f);
+        [Tooltip("Guests shown standing in the queue. Guests behind them keep waiting, out of sight, and a +N label counts them.")]
+        [SerializeField, Min(1)] private int visibleQueue = 4;
 
         [Header("Visitor pivots")]
         [Tooltip("Where visitors show while using the building, one per slot; each pivot marks the visitor's feet. Visitors beyond the pivot count stay inside, hidden.")]
-        [SerializeField] private Transform[] pivots = Array.Empty<Transform>();
-
-        [Tooltip("Visitors stand on the pivots instead of sitting.")]
-        [SerializeField] private bool standingOnly;
+        [SerializeField] private VisitorPivot[] pivots = Array.Empty<VisitorPivot>();
 
         [Header("Boost")]
         [SerializeField] private Color boostTint = new(1f, 0.92f, 0.55f, 1f);
@@ -62,6 +71,7 @@ namespace ResortEmpire.World
         private int _visitorCount;
         private bool _hasWorker;
         private SlowServiceIndicator _indicator;
+        private QueueOverflowLabel _overflowLabel;
 
         internal event Action<Building> QueueWarningStarted;
         internal bool NeedsQueueWarning { get; private set; }
@@ -93,15 +103,23 @@ namespace ResortEmpire.World
 
         /// <summary>Coins needed for the next level, 0 at max level.</summary>
         public int UpgradePrice => CanUpgrade && level - 1 < upgradePrices.Length ? Mathf.Max(0, upgradePrices[level - 1]) : 0;
+
+        /// <summary>Coins all upgrades up to the current level cost together.</summary>
+        public int SpentOnUpgrades
+        {
+            get
+            {
+                int total = 0;
+                for (int i = 0; i < level - 1 && i < upgradePrices.Length; i++) total += Mathf.Max(0, upgradePrices[i]);
+                return total;
+            }
+        }
         /// <summary>Capacity of this building at <paramref name="buildingLevel"/> (1..<see cref="MaxLevel"/>).</summary>
         public int CapacityAt(int buildingLevel) =>
             buildingLevel <= capacityPerLevel.Length ? Mathf.Max(1, capacityPerLevel[buildingLevel - 1]) : capacity;
 
-        /// <summary>True when visitors stand on the pivots instead of sitting.</summary>
-        public bool StandingOnly => standingOnly;
-
-        /// <summary>Visitor pivots by slot; null entries are slots without a pivot.</summary>
-        public IReadOnlyList<Transform> Pivots => pivots;
+        /// <summary>Visitor pivots by slot. Entries without a point are slots without a pivot.</summary>
+        public IReadOnlyList<VisitorPivot> Pivots => pivots;
 
         public NeedType ServedNeed => servedNeed;
 
@@ -125,11 +143,39 @@ namespace ResortEmpire.World
 
         public int QueueCount => _queue.Count;
 
+        /// <summary>Guests shown standing in the queue; the rest wait out of sight (SCRUM-178).</summary>
+        public int VisibleQueue => visibleQueue;
+
+        /// <summary>Waiting guests beyond <see cref="VisibleQueue"/>, counted by the +N label.</summary>
+        public int HiddenQueueCount => HiddenInQueue(_queue.Count, visibleQueue);
+
+        /// <summary>Guests of a queue of <paramref name="queued"/> that do not fit into <paramref name="visible"/> slots.</summary>
+        public static int HiddenInQueue(int queued, int visible) => Mathf.Max(0, queued - Mathf.Max(1, visible));
+
+        /// <summary>
+        /// True when <paramref name="visitor"/> waits in one of the visible queue slots. The limit is
+        /// only visual: hidden guests keep their place and move up as the queue advances.
+        /// </summary>
+        public bool IsShownInQueue(GameObject visitor)
+        {
+            int index = _queue.IndexOf(visitor);
+            return index >= 0 && index < visibleQueue;
+        }
+
         public int VisitorCount => _visitorCount;
 
         public bool IsFull => _visitorCount >= Capacity;
 
         public bool HasVisitor(GameObject visitor) => visitor != null && _visitors.Contains(visitor);
+
+        /// <summary>Guests waiting in front of the building, first in line first.</summary>
+        public IReadOnlyList<GameObject> QueuedVisitors => _queue;
+
+        /// <summary>Guests inside or walking to a pivot, by slot; null entries are free slots.</summary>
+        public IReadOnlyList<GameObject> VisitorSlots => _visitors;
+
+        /// <summary>Service time multiplier of the running boost, 1 without a boost.</summary>
+        public float BoostServiceMultiplier => _boostServiceMultiplier;
 
         private void Awake() => ApplyWorkerFigure();
 
@@ -140,26 +186,32 @@ namespace ResortEmpire.World
             RefreshQueueWarning();
         }
 
+        // Hidden guests wait on the last visible slot, so a long queue never crosses the island.
         public Vector3 QueuePosition(GameObject visitor)
         {
-            int index = Mathf.Max(0, _queue.IndexOf(visitor));
-            return EntrancePosition + (Vector3)(queueStep * index);
+            int index = Mathf.Clamp(_queue.IndexOf(visitor), 0, visibleQueue - 1);
+            return QueueSlot(index);
         }
 
+        private Vector3 QueueSlot(int index) => EntrancePosition + (Vector3)(queueStep * index);
+
         /// <summary>
-        /// Pivot of the slot <paramref name="visitor"/> occupies. False when the slot has no pivot: the
-        /// visitor stays inside, out of sight, and <paramref name="position"/> is the entrance.
+        /// Pivot of the slot <paramref name="visitor"/> occupies and whether the visitor stands there. False
+        /// when the slot has no pivot. The visitor then stays inside, out of sight, and <paramref name="position"/>
+        /// is the entrance.
         /// </summary>
-        public bool TryGetPivot(GameObject visitor, out Vector3 position)
+        public bool TryGetPivot(GameObject visitor, out Vector3 position, out bool standing)
         {
             int slot = _visitors.IndexOf(visitor);
-            if (slot >= 0 && slot < pivots.Length && pivots[slot] != null)
+            if (slot >= 0 && slot < pivots.Length && pivots[slot].point != null)
             {
-                position = pivots[slot].position;
+                position = pivots[slot].point.position;
+                standing = pivots[slot].standing;
                 return true;
             }
 
             position = EntrancePosition;
+            standing = false;
             return false;
         }
 
@@ -202,6 +254,32 @@ namespace ResortEmpire.World
             VisitorsChanged?.Invoke(this);
         }
 
+        /// <summary>
+        /// Puts saved visitors back: <paramref name="queue"/> in queue order and
+        /// <paramref name="visitorSlots"/> by slot, with null for a free slot.
+        /// </summary>
+        /// <param name="queue">Guests waiting in front of the building, first in line first.</param>
+        /// <param name="visitorSlots">Guests inside or on their way to a pivot, by slot.</param>
+        public void RestoreOccupants(IEnumerable<GameObject> queue, IEnumerable<GameObject> visitorSlots)
+        {
+            _queue.Clear();
+            foreach (var visitor in queue)
+            {
+                if (visitor != null) _queue.Add(visitor);
+            }
+
+            _visitors.Clear();
+            _visitors.AddRange(visitorSlots);
+            _visitorCount = 0;
+            foreach (var visitor in _visitors)
+            {
+                if (visitor != null) _visitorCount++;
+            }
+
+            RefreshQueueWarning();
+            VisitorsChanged?.Invoke(this);
+        }
+
         private void RemoveQueuedAt(int index)
         {
             _queue.RemoveAt(index);
@@ -217,6 +295,16 @@ namespace ResortEmpire.World
             LevelChanged?.Invoke(this);
             VisitorsChanged?.Invoke(this);
             return true;
+        }
+
+        /// <summary>Debug panel only (SCRUM-140): back to level 1, as if never upgraded.</summary>
+        public void DebugResetLevel()
+        {
+            if (level == 1) return;
+
+            level = 1;
+            LevelChanged?.Invoke(this);
+            VisitorsChanged?.Invoke(this);
         }
 
         public void OnPointerClick(PointerEventData eventData)
@@ -237,8 +325,33 @@ namespace ResortEmpire.World
             if (workerFigure != null) workerFigure.enabled = _hasWorker;
         }
 
+        /// <summary>
+        /// Local bounds of the building picture (the collider footprint without a sprite); badges
+        /// over the building are placed from it.
+        /// </summary>
+        public Bounds BodyBounds
+        {
+            get
+            {
+                if (TryGetComponent(out SpriteRenderer body) && body.sprite != null) return body.localBounds;
+                if (TryGetComponent(out BoxCollider2D footprint)) return new Bounds(footprint.offset, footprint.size);
+                return default;
+            }
+        }
+
+        // "+N" bubble in the corner of the building while more guests wait than are shown.
+        private void RefreshOverflowLabel()
+        {
+            int hidden = HiddenQueueCount;
+            if (hidden <= 0 && _overflowLabel == null) return;
+
+            if (_overflowLabel == null) _overflowLabel = QueueOverflowLabel.Create(this);
+            _overflowLabel.Show(hidden);
+        }
+
         private void RefreshQueueWarning()
         {
+            RefreshOverflowLabel();
             bool needed = !HasWorker && QueueCount >= QueueWarningThreshold;
             if (needed == NeedsQueueWarning) return;
             NeedsQueueWarning = needed;

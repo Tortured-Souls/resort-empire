@@ -20,16 +20,8 @@ namespace ResortEmpire.World
             renderer.sprite = _badgeSprite;
             renderer.sortingOrder = short.MaxValue;
 
-            Bounds bodyBounds = default;
-            if (building.TryGetComponent(out SpriteRenderer body) && body.sprite != null)
-            {
-                bodyBounds = body.localBounds;
-                renderer.sortingLayerID = body.sortingLayerID;
-            }
-            else if (building.TryGetComponent(out BoxCollider2D footprint))
-            {
-                bodyBounds = new Bounds(footprint.offset, footprint.size);
-            }
+            Bounds bodyBounds = building.BodyBounds;
+            if (building.TryGetComponent(out SpriteRenderer body)) renderer.sortingLayerID = body.sortingLayerID;
 
             var indicator = badge.AddComponent<SlowServiceIndicator>();
             indicator._restPosition = new Vector3(bodyBounds.center.x,

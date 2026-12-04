@@ -286,6 +286,7 @@ GameObject:
   - component: {fileID: 57292364}
   - component: {fileID: 57292363}
   - component: {fileID: 57292367}
+  - component: {fileID: 57292368}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -427,6 +428,25 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   m_MaxRayIntersections: 0
+--- !u!114 &57292368
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 57292362}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7d0712cf78dacb34fa283dc08139df36, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.IslandFraming
+  island:
+  - {fileID: 618985673}
+  - {fileID: 1616151982}
+  - {fileID: 740019505}
+  rightColumn: {fileID: 2016053204}
+  topBar: {fileID: 746571241}
+  padding: {x: 0, y: 0.3}
 --- !u!1 &64929047
 GameObject:
   m_ObjectHideFlags: 0
@@ -458,10 +478,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 746571241}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 282, y: -28}
+  m_SizeDelta: {x: 180, y: 56}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &64929049
 MonoBehaviour:
@@ -748,10 +768,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 746571241}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 474, y: -28}
+  m_SizeDelta: {x: 180, y: 56}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &94902049
 MonoBehaviour:
@@ -1237,10 +1257,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 2119895987}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 110, y: -28}
+  m_SizeDelta: {x: 220, y: 56}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &144386485
 MonoBehaviour:
@@ -2738,6 +2758,64 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_renderer: {fileID: 597995742}
   m_maskType: 0
+--- !u!1 &618547984
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 618547985}
+  - component: {fileID: 618547986}
+  m_Layer: 5
+  m_Name: StatusSlot
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &618547985
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 618547984}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2119895987}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &618547986
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 618547984}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 306cc8c2b49d7114eaa3623786fc2126, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.LayoutElement
+  m_IgnoreLayout: 0
+  m_MinWidth: -1
+  m_MinHeight: -1
+  m_PreferredWidth: -1
+  m_PreferredHeight: -1
+  m_FlexibleWidth: -1
+  m_FlexibleHeight: -1
+  m_LayoutPriority: 1
+  m_MaxWidth: -1
+  m_MaxHeight: -1
 --- !u!1 &618985672
 GameObject:
   m_ObjectHideFlags: 0
@@ -3428,7 +3506,7 @@ RectTransform:
   m_Children:
   - {fileID: 2119895987}
   - {fileID: 746571241}
-  - {fileID: 796398023}
+  - {fileID: 2016053204}
   m_Father: {fileID: 399764219}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
@@ -3450,15 +3528,19 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.UI.HudController
   reputationSlot: {fileID: 144386484}
   resortValueSlot: {fileID: 1297014763}
+  statusSlot: {fileID: 618547985}
+  statusCard: {fileID: 21300000, guid: 6d0a2e98ac6c54a35919255668a37505, type: 3}
   coinsSlot: {fileID: 866799443}
   gemsSlot: {fileID: 94902048}
   displaySlot: {fileID: 64929048}
   coinIcon: {fileID: 21300000, guid: 031f56dcaf384eeca48284e71ce11e6f, type: 3}
   gemIcon: {fileID: 21300000, guid: 88425be9691d40c882f0d76c385897c8, type: 3}
   energyIcon: {fileID: 21300000, guid: dcf1330c1d954e5d91d4f4b22a953d64, type: 3}
-  counterBackground: {fileID: 21300000, guid: 036cf93ba45d4789a198152039566171, type: 3}
+  resortValueIcon: {fileID: 21300000, guid: 70d5d020460d62b4e9526d0dcdb438b7, type: 3}
+  counterBackground: {fileID: 21300000, guid: 6d0a2e98ac6c54a35919255668a37505, type: 3}
   coins: 0
   coinWallet: {fileID: 2057164495}
+  waveManager: {fileID: 0}
 --- !u!114 &744083735
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3502,15 +3584,16 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 866799443}
   - {fileID: 64929048}
   - {fileID: 94902048}
-  - {fileID: 866799443}
+  - {fileID: 1297014763}
   m_Father: {fileID: 744083733}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 1, y: 1}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: -16, y: -16}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 564, y: 56}
   m_Pivot: {x: 1, y: 1}
 --- !u!114 &746571242
 MonoBehaviour:
@@ -3768,6 +3851,7 @@ GameObject:
   - component: {fileID: 779624769}
   - component: {fileID: 779624770}
   - component: {fileID: 779624771}
+  - component: {fileID: 779624772}
   m_Layer: 0
   m_Name: BuildingSystem
   m_TagString: Untagged
@@ -3808,6 +3892,8 @@ MonoBehaviour:
   startingBuildings:
   - spot: {fileID: 1165166380}
     prefab: {fileID: 206979089057407325, guid: 16b33cd4f6f471046be053a3fe29b947, type: 3}
+  - spot: {fileID: 397018839}
+    prefab: {fileID: 8758426806482803162, guid: 229be7e65b6ddbf6e5adbb9863f2aa06, type: 3}
   - spot: {fileID: 677807671}
     prefab: {fileID: 6906251219460477240, guid: c68c6e11bffb6a143af289ebc92c35e1, type: 3}
   plots:
@@ -3830,13 +3916,26 @@ MonoBehaviour:
   energyCost: 1
   duration: 15
   serviceMultiplier: 0.5
+--- !u!114 &779624772
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 779624768}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3772e7b1e3a68584abbb06f518f15f78, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.UI.BuildingUnlockPresenter
+  buildingSystem: {fileID: 779624770}
 --- !u!1001 &796398022
 PrefabInstance:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Modification:
     serializedVersion: 3
-    m_TransformParent: {fileID: 744083733}
+    m_TransformParent: {fileID: 2016053204}
     m_Modifications:
     - target: {fileID: 926658965356352696, guid: b86b14cde7876444c97ec6a1b2975135, type: 3}
       propertyPath: m_Pivot.x
@@ -3848,7 +3947,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 926658965356352696, guid: b86b14cde7876444c97ec6a1b2975135, type: 3}
       propertyPath: m_AnchorMax.x
-      value: 0.5
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 926658965356352696, guid: b86b14cde7876444c97ec6a1b2975135, type: 3}
       propertyPath: m_AnchorMax.y
@@ -3856,7 +3955,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 926658965356352696, guid: b86b14cde7876444c97ec6a1b2975135, type: 3}
       propertyPath: m_AnchorMin.x
-      value: 0.5
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 926658965356352696, guid: b86b14cde7876444c97ec6a1b2975135, type: 3}
       propertyPath: m_AnchorMin.y
@@ -3864,7 +3963,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 926658965356352696, guid: b86b14cde7876444c97ec6a1b2975135, type: 3}
       propertyPath: m_SizeDelta.x
-      value: 360
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 926658965356352696, guid: b86b14cde7876444c97ec6a1b2975135, type: 3}
       propertyPath: m_SizeDelta.y
@@ -3904,7 +4003,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 926658965356352696, guid: b86b14cde7876444c97ec6a1b2975135, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: 24
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 926658965356352696, guid: b86b14cde7876444c97ec6a1b2975135, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x
@@ -4437,10 +4536,10 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 746571241}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 90, y: -28}
+  m_SizeDelta: {x: 180, y: 56}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &866799444
 MonoBehaviour:
@@ -5510,6 +5609,58 @@ SpriteRenderer:
   m_WasSpriteAssigned: 1
   m_SpriteSortPoint: 0
   m_BlendShapeWeights: []
+--- !u!1 &1100284374
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1100284375}
+  - component: {fileID: 1100284376}
+  m_Layer: 0
+  m_Name: WaveForecastPanel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1100284375
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1100284374}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2016053204}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0.5}
+  m_AnchorMax: {x: 1, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 44}
+  m_SizeDelta: {x: 0, y: 300}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1100284376
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1100284374}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c68314f493c88cb4cab43e3f9ef001b4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.UI.WaveForecastPanel
+  waveManager: {fileID: 1177411212}
+  needIcons: {fileID: 11400000, guid: a97933405963c428a99eae218ddb20c4, type: 2}
+  card: {fileID: 21300000, guid: 6d0a2e98ac6c54a35919255668a37505, type: 3}
+  guestTag: {fileID: 21300000, guid: e9ecb96309f864cc7ac748aea8d4a9f3, type: 3}
 --- !u!1001 &1134030345
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -5646,6 +5797,8 @@ GameObject:
   m_Component:
   - component: {fileID: 1177411213}
   - component: {fileID: 1177411212}
+  - component: {fileID: 1177411214}
+  - component: {fileID: 1177411215}
   m_Layer: 0
   m_Name: WaveManager
   m_TagString: Untagged
@@ -5668,9 +5821,41 @@ MonoBehaviour:
   guestPrefab: {fileID: 8977252650440149646, guid: e7de84f0b395d449ba5f3bb383bc0bbd, type: 3}
   guestContainer: {fileID: 696009537}
   buildingSystem: {fileID: 779624770}
-  guestsPerWave: 12
+  demandGrowthPerWave: 0.25
   waveTimer: 90
   incomingSeconds: 3
+--- !u!114 &1177411214
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1177411211}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92278c6c398c847e2af8343a5fc22ef9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.SuddenRush
+  waveManager: {fileID: 1177411212}
+  buildingSystem: {fileID: 779624770}
+  boostSystem: {fileID: 779624771}
+  rushWave: 2
+  rushTime: 45
+  rushUnits: 6
+  rushDuration: 10
+--- !u!114 &1177411215
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1177411211}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3d1751fd1cbd9ec418195ee2774a53e2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.UI.WaveReportPresenter
+  waveManager: {fileID: 1177411212}
 --- !u!4 &1177411213
 Transform:
   m_ObjectHideFlags: 0
@@ -6268,12 +6453,12 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
-  m_Father: {fileID: 2119895987}
+  m_Father: {fileID: 746571241}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 110, y: -92}
+  m_SizeDelta: {x: 220, y: 56}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1297014764
 MonoBehaviour:
@@ -6448,6 +6633,8 @@ MonoBehaviour:
   cardPrefab: {fileID: 522178552440354660, guid: 2d0fc26dea8fe43649d8508d52e98b56, type: 3}
   needIcons: {fileID: 11400000, guid: a97933405963c428a99eae218ddb20c4, type: 2}
   workerAvatar: {fileID: 21300000, guid: 0fad74ad9e49d435f88cd109bab224fb, type: 3}
+  upgradeButtonPrefab: {fileID: 98887815978150877, guid: b86b14cde7876444c97ec6a1b2975135, type: 3}
+  upgradeButtonHeight: 56
 --- !u!1 &1404851535
 GameObject:
   m_ObjectHideFlags: 0
@@ -6908,6 +7095,62 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 4878263283445853780, guid: f3f6ad3b816644aceb100457223b9232, type: 3}
   m_PrefabInstance: {fileID: 1535345942}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1554540678
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1554540679}
+  - component: {fileID: 1554540680}
+  m_Layer: 0
+  m_Name: WaveNeedsPanel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &1554540679
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1554540678}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2016053204}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0.5}
+  m_AnchorMax: {x: 1, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 44}
+  m_SizeDelta: {x: 0, y: 300}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &1554540680
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1554540678}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 83e84cac0b126564faff2827339c6576, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.UI.WaveNeedsPanel
+  waveManager: {fileID: 1177411212}
+  buildingSystem: {fileID: 779624770}
+  needIcons: {fileID: 11400000, guid: a97933405963c428a99eae218ddb20c4, type: 2}
+  card: {fileID: 21300000, guid: 6d0a2e98ac6c54a35919255668a37505, type: 3}
+  guestTag: {fileID: 21300000, guid: e9ecb96309f864cc7ac748aea8d4a9f3, type: 3}
+  premiumStar: {fileID: 21300000, guid: 5fa0d49470cb9c1846b788e67be259fa, type: 3}
+  premiumCard: {fileID: 21300000, guid: 5ff12b942f4d4ea695eb16844a8331a2, type: 3}
+  guestFace: {fileID: 21300000, guid: c247e537c78304398ad7000d2e362e79, type: 3}
 --- !u!1 &1560770309
 GameObject:
   m_ObjectHideFlags: 0
@@ -8799,6 +9042,44 @@ MonoBehaviour:
   m_ChildScaleWidth: 0
   m_ChildScaleHeight: 0
   m_ReverseArrangement: 0
+--- !u!1 &2016053203
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2016053204}
+  m_Layer: 0
+  m_Name: RightColumn
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &2016053204
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2016053203}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 1100284375}
+  - {fileID: 1554540679}
+  - {fileID: 796398023}
+  m_Father: {fileID: 744083733}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 1, y: 0}
+  m_AnchorMax: {x: 1, y: 1}
+  m_AnchoredPosition: {x: -16, y: -88}
+  m_SizeDelta: {x: 320, y: -104}
+  m_Pivot: {x: 1, y: 1}
 --- !u!1001 &2028892331
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -9419,14 +9700,14 @@ RectTransform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1951798930377238331}
+  - {fileID: 618547985}
   - {fileID: 144386484}
-  - {fileID: 1297014763}
   m_Father: {fileID: 744083733}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 16, y: -16}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 220, y: 120}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &2119895988
 MonoBehaviour:

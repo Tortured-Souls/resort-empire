@@ -150,7 +150,6 @@ MonoBehaviour:
   workerFigure: {fileID: 3163366384001318953}
   queueStep: {x: -0.3, y: -0.2}
   pivots: []
-  standingOnly: 0
 --- !u!61 &3916201618233326093
 BoxCollider2D:
   m_ObjectHideFlags: 0

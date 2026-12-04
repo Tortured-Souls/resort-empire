@@ -1,20 +1,30 @@
+using System;
 using System.Collections;
+using System.IO;
 using System.Linq;
 using NUnit.Framework;
+using ResortEmpire.Save;
 using ResortEmpire.UI;
 using ResortEmpire.World;
 using TMPro;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
 
 namespace ResortEmpire.Tests
 {
     public class BuildingQueueBadgeTests
     {
+        private string _savePath;
+
+        // The game runs with an empty save of its own, so the result does not depend on what the
+        // developer has saved and their save.json stays untouched (SCRUM-196).
         [UnitySetUp]
         public IEnumerator EnterPlay()
         {
+            _savePath = Path.Combine(Path.GetTempPath(), $"resort-empire-test-{Guid.NewGuid():N}.json");
+            SaveStorage.PathOverride = _savePath;
             yield return new EnterPlayMode();
         }
 
@@ -22,6 +32,9 @@ namespace ResortEmpire.Tests
         public IEnumerator ExitPlay()
         {
             yield return new ExitPlayMode();
+            SaveStorage.PathOverride = null;
+            SaveStorage.Delete(_savePath);
+            SaveStorage.Delete(_savePath + ".tmp");
         }
 
         [UnityTest]
@@ -58,9 +71,14 @@ namespace ResortEmpire.Tests
         public IEnumerator MovingWorker_TransfersWarningBetweenBuildingsWithWaitingGuests()
         {
             SceneManager.LoadScene("GameWorld");
-            yield return null;
-            yield return null;
-            var system = Object.FindAnyObjectByType<BuildingSystem>();
+            BuildingSystem system = null;
+            for (int frame = 0; frame < 300 && (system == null || system.Buildings.Count == 0); frame++)
+            {
+                yield return null; // Until the scene has loaded and placed its starting buildings.
+                system = Object.FindAnyObjectByType<BuildingSystem>();
+            }
+
+            Assert.IsNotNull(system, "GameWorld has no BuildingSystem.");
             var donor = system.Buildings.First(b => b.HasWorker);
             var recipient = system.Buildings.Single(b => !b.HasWorker);
 
