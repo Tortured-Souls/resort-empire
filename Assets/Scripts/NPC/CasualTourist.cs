@@ -78,8 +78,8 @@ namespace ResortEmpire.NPC
             ShowStanding();
 
             if (_state.Current != NpcState.UsingBuilding) return;
-            if (!_target.StandingOnly) _renderer.sprite = seatedSprite;
-            _renderer.enabled = _target.TryGetPivot(gameObject, out _);
+            _renderer.enabled = _target.TryGetPivot(gameObject, out _, out bool standing);
+            if (!standing) _renderer.sprite = seatedSprite;
         }
 
         /// <summary>Call with true in WAVE_PAUSED and false on resuming. Does not reset any state.</summary>
