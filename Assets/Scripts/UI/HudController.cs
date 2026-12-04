@@ -270,11 +270,12 @@ namespace ResortEmpire.UI
         }
 
         /// <summary>
-        /// Resort status for a wave state: Ready for Guests only in AWAITING_WAVE, Wave in progress
-        /// from Start Wave until the resort awaits the next wave again.
+        /// Resort status for a wave state: Ready for Guests while the player can start a wave
+        /// (AWAITING_WAVE, see <see cref="WaveRules"/>), Wave in progress from Start Wave until the
+        /// resort awaits the next wave again.
         /// </summary>
         public static string StatusFor(WaveState state) =>
-            state == WaveState.AwaitingWave ? ReadyForGuests : WaveInProgress;
+            WaveRules.Allows(state, WaveAction.StartWave) ? ReadyForGuests : WaveInProgress;
 
         private void UpdateStatus(WaveState previous, WaveState next) => SetStatus(next);
 

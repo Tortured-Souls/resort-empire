@@ -38,6 +38,18 @@ namespace ResortEmpire.Tests
         }
 
         [Test]
+        public void ForecastBoard_ShowsOnlyWhileAWaveCanStart_AndHandsOverToTheNeedsPanel()
+        {
+            foreach (WaveState state in System.Enum.GetValues(typeof(WaveState)))
+            {
+                Assert.AreEqual(WaveRules.Allows(state, WaveAction.StartWave), WaveForecastPanel.IsShownIn(state), state.ToString());
+                Assert.IsFalse(WaveForecastPanel.IsShownIn(state) && WaveNeedsPanel.IsShownIn(state), $"{state}: both boards at once");
+            }
+
+            Assert.IsTrue(WaveForecastPanel.IsShownIn(WaveState.AwaitingWave));
+        }
+
+        [Test]
         public void Panel_LivesFromTheShipSailingInUntilTheReport()
         {
             Assert.IsFalse(WaveNeedsPanel.IsShownIn(WaveState.AwaitingWave));
