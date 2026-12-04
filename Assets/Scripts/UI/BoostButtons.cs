@@ -9,20 +9,25 @@ namespace ResortEmpire.UI
 {
     /// <summary>
     /// Speed Up buttons for the Energy boost (SCRUM-168). During a wave every building shows a
-    /// button on its roof: "Speed Up, 3 Energy" boosts it, a running boost counts down its seconds,
-    /// and without enough Energy the button offers an ad instead. A building that had its boost
-    /// this wave shows no button. The button lies on the roof of its own building: the queue
-    /// starts at the entrance below and stays visible, and the button never looks like it belongs
-    /// to a neighbouring plot. Lives on a screen space overlay canvas and follows the buildings.
+    /// small button with the Energy icon and the price, e.g. "3", which boosts it; a running boost
+    /// counts down its seconds, and without enough Energy the button offers an ad instead. A
+    /// building that had its boost this wave shows no button. The button sits on the top left
+    /// corner of its own roof: the warning badge floats above the roof centre, the "+N" bubble
+    /// takes the top right corner and the queue starts at the entrance below. Lives on a screen
+    /// space overlay canvas and follows the buildings.
     /// </summary>
     public sealed class BoostButtons : MonoBehaviour
     {
         [SerializeField] private BoostSystem boostSystem;
         [SerializeField] private BuildingSystem buildingSystem;
         [SerializeField] private UIButton buttonPrefab;
-        [SerializeField] private Vector2 buttonSize = new(140f, 60f);
-        [Tooltip("Height of the button center above the bottom of the building sprite, as a share of the sprite height. High values put it on the roof.")]
-        [SerializeField, Range(0f, 1f)] private float heightShare = 0.75f;
+        [SerializeField] private Sprite energyIcon;
+        [SerializeField] private Vector2 buttonSize = new(84f, 44f);
+        [Tooltip("Button centre measured from the top left corner of the building sprite, as a share of its width and height.")]
+        [SerializeField] private Vector2 roofCorner = new(0.22f, 0.2f);
+
+        private const float IconSize = 28f;
+        private const float Padding = 8f;
 
         private sealed class Entry
         {
@@ -49,14 +54,13 @@ namespace ResortEmpire.UI
             }
         }
 
-        /// <summary>Button label for <paramref name="offer"/>; <paramref name="seconds"/> is the time left of a running boost.</summary>
-        // Words instead of the ⚡ emoji: the emoji fades out on the orange button. Two short lines
-        // keep the button as narrow as the building, so buttons of neighbours do not overlap.
+        /// <summary>Text beside the Energy icon for <paramref name="offer"/>; <paramref name="seconds"/> is the time left of a running boost.</summary>
+        // The icon says it is about Energy, so the text stays short and the button small.
         public static string Label(Offer offer, int cost, int seconds) => offer switch
         {
-            Offer.Ready => $"Speed Up\n{cost} Energy",
-            Offer.Boosted => $"Boosted\n{Mathf.Max(0, seconds)} s",
-            Offer.NeedEnergy => "Ad for\nEnergy",
+            Offer.Ready => cost.ToString(),
+            Offer.Boosted => $"{Mathf.Max(0, seconds)}s",
+            Offer.NeedEnergy => "Ad",
             _ => string.Empty
         };
 
@@ -85,14 +89,15 @@ namespace ResortEmpire.UI
             entry.Button.interactable = offer != Offer.Boosted;
         }
 
-        // On the roof of the building art, below the warning badge that floats above it.
+        // Top left corner of the roof: the badge floats above the roof centre and the "+N" bubble
+        // takes the top right corner.
         private Vector3 Anchor(Building building)
         {
             var origin = building.transform.position;
             if (!building.TryGetComponent(out SpriteRenderer body) || body.sprite == null) return origin;
 
             var bounds = body.bounds;
-            return new Vector3(bounds.center.x, bounds.min.y + bounds.size.y * heightShare, origin.z);
+            return new Vector3(bounds.min.x + bounds.size.x * roofCorner.x, bounds.max.y - bounds.size.y * roofCorner.y, origin.z);
         }
 
         private Entry Create(Building building)
@@ -117,7 +122,26 @@ namespace ResortEmpire.UI
             rect.pivot = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = buttonSize;
 
+            // Energy icon on the left, the short text on the right.
+            var iconObject = new GameObject("Energy Icon", typeof(RectTransform), typeof(Image));
+            var iconRect = (RectTransform)iconObject.transform;
+            iconRect.SetParent(rect, false);
+            iconRect.anchorMin = iconRect.anchorMax = new Vector2(0f, 0.5f);
+            iconRect.pivot = new Vector2(0f, 0.5f);
+            iconRect.anchoredPosition = new Vector2(Padding, 0f);
+            iconRect.sizeDelta = new Vector2(IconSize, IconSize);
+            var icon = iconObject.GetComponent<Image>();
+            icon.sprite = energyIcon;
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+
             var label = button.GetComponentInChildren<TMP_Text>(true);
+            var labelRect = label.rectTransform;
+            labelRect.anchorMin = Vector2.zero;
+            labelRect.anchorMax = Vector2.one;
+            labelRect.offsetMin = new Vector2(Padding + IconSize + 2f, 0f);
+            labelRect.offsetMax = new Vector2(-Padding, 0f);
+            label.alignment = TextAlignmentOptions.Center;
             label.enableAutoSizing = true;
             label.fontSizeMax = label.fontSize;
             label.fontSizeMin = Mathf.Min(14f, label.fontSize);
