@@ -44,6 +44,11 @@ namespace ResortEmpire.World
         [SerializeField, Min(0)] private int adEnergyReward = 3;
 
         private readonly HashSet<Building> _usedThisWave = new();
+        // Buildings with a queue long enough to be worth a boost; see OfferFor.
+        private readonly HashSet<Building> _queueProblem = new();
+
+        /// <summary>Guests in the queue from which a building offers its boost (the slow service threshold).</summary>
+        public const int OfferFromQueue = Building.QueueWarningThreshold;
 
         /// <summary>Raised after a building got boosted and the Energy was paid.</summary>
         public event Action<Building> BuildingBoosted;
@@ -71,13 +76,36 @@ namespace ResortEmpire.World
             building != null && !building.IsBoosted && !WasUsedThisWave(building) && WaveRunning
             && energyWallet != null && energyWallet.CanAfford(energyCost);
 
-        /// <summary>What the boost button of <paramref name="building"/> offers right now.</summary>
+        /// <summary>
+        /// What the boost button of <paramref name="building"/> offers right now. A boost only helps
+        /// where guests queue (SCRUM-146), so the button appears once <see cref="OfferFromQueue"/>
+        /// guests wait and stays until the queue is empty; a queue going 3, 2, 3 does not make it blink.
+        /// </summary>
         public Offer OfferFor(Building building)
         {
-            if (building == null || !WaveRunning) return Offer.Hidden;
+            if (building == null || !WaveRunning)
+            {
+                if (building != null) _queueProblem.Remove(building);
+                return Offer.Hidden;
+            }
+
             if (building.IsBoosted) return Offer.Boosted;
             if (WasUsedThisWave(building)) return Offer.Used;
+
+            if (building.QueueCount >= OfferFromQueue) _queueProblem.Add(building);
+            else if (building.QueueCount == 0) _queueProblem.Remove(building);
+            if (!_queueProblem.Contains(building)) return Offer.Hidden;
+
             return energyWallet != null && energyWallet.CanAfford(energyCost) ? Offer.Ready : Offer.NeedEnergy;
+        }
+
+        /// <summary>
+        /// Marks <paramref name="building"/> as boosted in the running wave, e.g. when a saved game
+        /// is loaded in the middle of a wave, so it cannot be boosted a second time.
+        /// </summary>
+        public void MarkUsedThisWave(Building building)
+        {
+            if (building != null) _usedThisWave.Add(building);
         }
 
         /// <summary>Spends Energy and boosts <paramref name="building"/>. Only while a wave runs, once per building.</summary>
@@ -110,7 +138,11 @@ namespace ResortEmpire.World
         // A new wave gives every building its boost back; a paused wave stops the boost timers.
         private void OnWaveStateChanged(WaveState previous, WaveState next)
         {
-            if (next == WaveState.WaveIncoming) _usedThisWave.Clear();
+            if (next == WaveState.WaveIncoming)
+            {
+                _usedThisWave.Clear();
+                _queueProblem.Clear();
+            }
 
             bool paused = next == WaveState.WavePaused;
             if (paused == (previous == WaveState.WavePaused)) return;

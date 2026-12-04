@@ -14,6 +14,9 @@ namespace ResortEmpire.Save
         public float boostSecondsLeft;
         public float boostServiceMultiplier;
 
+        /// <summary>True when the building had its boost in the saved wave (one boost per wave).</summary>
+        public bool boostUsedThisWave;
+
         public SavedBuilding(int spotIndex, int level, bool hasWorker, float boostSecondsLeft, float boostServiceMultiplier)
         {
             this.spotIndex = spotIndex;
@@ -21,6 +24,7 @@ namespace ResortEmpire.Save
             this.hasWorker = hasWorker;
             this.boostSecondsLeft = boostSecondsLeft;
             this.boostServiceMultiplier = boostServiceMultiplier;
+            boostUsedThisWave = false;
         }
     }
 

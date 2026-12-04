@@ -8,13 +8,14 @@ using Offer = ResortEmpire.World.BoostSystem.Offer;
 namespace ResortEmpire.UI
 {
     /// <summary>
-    /// Speed Up buttons for the Energy boost (SCRUM-168). During a wave every building shows a
-    /// small button with the Energy icon and the price, e.g. "3", which boosts it; a running boost
-    /// counts down its seconds, and without enough Energy the button offers an ad instead. A
-    /// building that had its boost this wave shows no button. The button sits on the top left
-    /// corner of its own roof: the warning badge floats above the roof centre, the "+N" bubble
-    /// takes the top right corner and the queue starts at the entrance below. Lives on a screen
-    /// space overlay canvas and follows the buildings.
+    /// Speed Up buttons for the Energy boost (SCRUM-168). During a wave a building with a queue
+    /// (see <see cref="BoostSystem.OfferFor"/>) shows a small button with the Energy icon and the
+    /// price, e.g. "3", which boosts it; a running boost counts down its seconds, and without enough
+    /// Energy the button offers an ad instead. A building that had its boost this wave shows no
+    /// button. The button sits on the top left of its own roof, at the same height for every plot
+    /// of a row: the warning badge floats above the roof centre, the "+N" bubble takes the top
+    /// right corner and the queue starts at the entrance below. Lives on a screen space overlay
+    /// canvas and follows the buildings.
     /// </summary>
     public sealed class BoostButtons : MonoBehaviour
     {
@@ -23,8 +24,8 @@ namespace ResortEmpire.UI
         [SerializeField] private UIButton buttonPrefab;
         [SerializeField] private Sprite energyIcon;
         [SerializeField] private Vector2 buttonSize = new(84f, 44f);
-        [Tooltip("Button centre measured from the top left corner of the building sprite, as a share of its width and height.")]
-        [SerializeField] private Vector2 roofCorner = new(0.22f, 0.2f);
+        [Tooltip("Button centre measured from the centre of the building's plot, in world units. Plots of a row share their height, so the buttons do too, whatever empty space the building art has.")]
+        [SerializeField] private Vector2 plotOffset = new(-0.58f, 0.62f);
 
         private const float IconSize = 28f;
         private const float Padding = 8f;
@@ -89,15 +90,13 @@ namespace ResortEmpire.UI
             entry.Button.interactable = offer != Offer.Boosted;
         }
 
-        // Top left corner of the roof: the badge floats above the roof centre and the "+N" bubble
-        // takes the top right corner.
+        // Top left of the roof, measured from the plot and not from the building art: the empty
+        // space around the art differs between buildings, the plots of one row do not.
         private Vector3 Anchor(Building building)
         {
-            var origin = building.transform.position;
-            if (!building.TryGetComponent(out SpriteRenderer body) || body.sprite == null) return origin;
-
-            var bounds = body.bounds;
-            return new Vector3(bounds.min.x + bounds.size.x * roofCorner.x, bounds.max.y - bounds.size.y * roofCorner.y, origin.z);
+            var spot = building.GetComponentInParent<BuildingSpot>();
+            var origin = spot != null ? spot.transform.position : building.transform.position;
+            return origin + (Vector3)plotOffset;
         }
 
         private Entry Create(Building building)

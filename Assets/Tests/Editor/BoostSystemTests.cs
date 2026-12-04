@@ -80,6 +80,7 @@ namespace ResortEmpire.Tests
 
             SetWave(WaveState.WaveIncoming);
             SetWave(WaveState.WaveActive);
+            Queue(NeedsQueue);
 
             Assert.AreEqual(Offer.Ready, _boosts.OfferFor(_building));
             Assert.IsTrue(_boosts.TryBoost(_building));
@@ -90,6 +91,7 @@ namespace ResortEmpire.Tests
         public IEnumerator WithoutEnoughEnergy_NothingIsBoostedOrPaid()
         {
             _energy.SetBalance(Cost - 1);
+            Queue(NeedsQueue);
             yield return null;
 
             Assert.AreEqual(Offer.NeedEnergy, _boosts.OfferFor(_building));
@@ -113,6 +115,56 @@ namespace ResortEmpire.Tests
             SetWave(WaveState.WaveActive);
             yield return Wait(Duration + 0.2f);
             Assert.IsFalse(_building.IsBoosted, "the timer runs again after the pause");
+        }
+
+        [UnityTest]
+        public IEnumerator Button_AppearsAtAQueue_AndStaysUntilItIsEmpty()
+        {
+            _energy.SetBalance(Cost);
+            Assert.AreEqual(Offer.Hidden, _boosts.OfferFor(_building), "no queue, nothing to speed up");
+
+            var guests = Queue(NeedsQueue - 1);
+            Assert.AreEqual(Offer.Hidden, _boosts.OfferFor(_building), "a short queue is no problem yet");
+
+            guests.AddRange(Queue(1));
+            Assert.AreEqual(Offer.Ready, _boosts.OfferFor(_building));
+
+            _building.Leave(guests[0]);
+            Assert.AreEqual(Offer.Ready, _boosts.OfferFor(_building), "one guest less does not hide it");
+
+            foreach (var guest in guests) _building.Leave(guest);
+            Assert.AreEqual(Offer.Hidden, _boosts.OfferFor(_building), "an empty queue hides it");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator BoostFromASavedWave_CannotBeUsedAgain()
+        {
+            _energy.SetBalance(Cost);
+            Queue(NeedsQueue);
+            _boosts.MarkUsedThisWave(_building);
+            yield return null;
+
+            Assert.AreEqual(Offer.Used, _boosts.OfferFor(_building));
+            Assert.IsFalse(_boosts.TryBoost(_building));
+            Assert.AreEqual(Cost, _energy.Balance);
+        }
+
+        private const int NeedsQueue = BoostSystem.OfferFromQueue;
+
+        // Puts count guests into the queue of the building.
+        private System.Collections.Generic.List<GameObject> Queue(int count)
+        {
+            var guests = new System.Collections.Generic.List<GameObject>();
+            for (int i = 0; i < count; i++)
+            {
+                var guest = new GameObject("Guest");
+                guest.transform.SetParent(_root.transform);
+                _building.JoinQueue(guest);
+                guests.Add(guest);
+            }
+
+            return guests;
         }
 
         // WaitForSeconds only skips a frame in an EditMode test, so wait on real time instead.
