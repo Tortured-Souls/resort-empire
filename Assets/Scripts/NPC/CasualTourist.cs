@@ -63,6 +63,30 @@ namespace ResortEmpire.NPC
             ShowStanding();
         }
 
+        /// <summary>
+        /// Continues a visit from a save. Restore the queues and visitor slots of the buildings
+        /// first, so a guest using a building sits on the right pivot.
+        /// </summary>
+        /// <param name="buildings">Buildings that serve the wave.</param>
+        /// <param name="position">Where the guest was.</param>
+        /// <param name="state">What the guest was doing.</param>
+        /// <param name="target">Building the guest was heading to, waiting at or using; null for none.</param>
+        /// <param name="serviceProgress">Share of the current service already done, 0 to 1.</param>
+        public void RestoreVisit(IReadOnlyList<Building> buildings, Vector3 position, NpcState state, Building target, float serviceProgress)
+        {
+            _buildings = buildings ?? throw new ArgumentNullException(nameof(buildings));
+            _target = target;
+            _serviceProgress = Mathf.Clamp01(serviceProgress);
+            transform.position = position;
+            _visiting = true;
+            _state.SetState(_target == null && state != NpcState.Completed ? NpcState.AwaitingService : state);
+            ShowStanding();
+
+            if (_state.Current != NpcState.UsingBuilding) return;
+            if (!_target.StandingOnly) _renderer.sprite = seatedSprite;
+            _renderer.enabled = _target.TryGetPivot(gameObject, out _);
+        }
+
         /// <summary>Call with true in WAVE_PAUSED and false on resuming. Does not reset any state.</summary>
         public void SetWavePaused(bool paused) => _wavePaused = paused;
 
@@ -104,9 +128,12 @@ namespace ResortEmpire.NPC
 
                 case NpcState.Waiting:
                     need.Wait(deltaTime);
+                    // Guests behind the visible part of the queue wait out of sight (SCRUM-178).
+                    _renderer.enabled = _target.IsShownInQueue(gameObject);
                     if (MoveTo(_target.QueuePosition(gameObject), deltaTime) && _target.TryEnter(gameObject))
                     {
                         _inside = _target;
+                        _renderer.enabled = true;
                         _state.SetState(NpcState.WalkingToSeat);
                     }
                     break;
@@ -137,6 +164,15 @@ namespace ResortEmpire.NPC
                     }
                     break;
             }
+        }
+
+        /// <summary>Debug panel (SCRUM-140): leaves the building and completes every remaining need at once.</summary>
+        internal void FinishVisit()
+        {
+            ReleaseBuilding();
+            while (_needs.Current != null) _needs.CompleteCurrent();
+            _state.SetState(NpcState.Completed);
+            ShowStanding();
         }
 
         private void FindBuilding(NeedType type)
