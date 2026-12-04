@@ -27,7 +27,7 @@ namespace ResortEmpire.World
         /// <summary>True when <paramref name="building"/> can be boosted right now.</summary>
         public bool CanBoost(Building building) =>
             building != null && !building.IsBoosted && energyWallet != null && energyWallet.CanAfford(energyCost)
-            && waveManager != null && waveManager.State == WaveState.WaveActive;
+            && waveManager != null && WaveRules.Allows(waveManager.State, WaveAction.Boost);
 
         /// <summary>Spends Energy and boosts <paramref name="building"/>. Only while a wave runs.</summary>
         public bool TryBoost(Building building)

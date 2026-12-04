@@ -119,7 +119,7 @@ namespace ResortEmpire.World
             _ship = _world != null ? _world.CruiseShip : null;
             if (_ship != null && guestPrefab != null && buildingSystem != null)
             {
-                buildingSystem.SetUpgradesAllowed(AllowsUpgrades(_state));
+                buildingSystem.SetWaveState(_state);
                 return;
             }
 
@@ -215,6 +215,9 @@ namespace ResortEmpire.World
             RemoveGuests();
             CollectServices();
             _wave = snapshot.wave;
+            // The save does not keep the guest count of the wave; without it no more guests
+            // would step off the ship when the game was closed during the arrival (SCRUM-198).
+            PlanWave();
             _arrivalElapsed = snapshot.arrivalElapsed;
             _arrivalOpen = snapshot.arrivalOpen;
 
@@ -256,7 +259,7 @@ namespace ResortEmpire.World
         /// </summary>
         public bool StartWave()
         {
-            if (_state != WaveState.AwaitingWave) return false;
+            if (!WaveRules.Allows(_state, WaveAction.StartWave)) return false;
 
             CollectServices();
             Queues.Reset();
@@ -547,15 +550,11 @@ namespace ResortEmpire.World
             _guests.Clear();
         }
 
-        // WR6: no upgrades during a wave; plots and upgrades are for the time between waves.
-        private static bool AllowsUpgrades(WaveState state) =>
-            state is WaveState.AwaitingWave or WaveState.Upgrade;
-
         private void SetState(WaveState next)
         {
             var previous = _state;
             _state = next;
-            buildingSystem.SetUpgradesAllowed(AllowsUpgrades(next));
+            buildingSystem.SetWaveState(next);
             StateChanged?.Invoke(previous, next);
         }
     }
