@@ -16,16 +16,23 @@ namespace ResortEmpire.Tests
 {
     public class SuddenRushTests
     {
+        private bool _runInBackground;
+
+        // The project pauses the game while the window is in the background, which would freeze
+        // the test whenever the editor is not focused.
         [UnitySetUp]
         public IEnumerator EnterPlay()
         {
             yield return new EnterPlayMode();
+            _runInBackground = Application.runInBackground;
+            Application.runInBackground = true;
         }
 
         [UnityTearDown]
         public IEnumerator ExitPlay()
         {
             SceneManager.sceneLoaded -= RemoveGameSaver;
+            Application.runInBackground = _runInBackground;
             yield return new ExitPlayMode();
         }
 
@@ -37,13 +44,20 @@ namespace ResortEmpire.Tests
             if (saver != null) Object.DestroyImmediate(saver);
         }
 
+        // A background editor can tick the test without a player frame, so a bare `yield return null`
+        // does not guarantee one Update. This waits for count whole frames.
+        private static IEnumerator Frames(int count)
+        {
+            int last = Time.frameCount + count;
+            while (Time.frameCount <= last) yield return null;
+        }
+
         [UnityTest]
         public IEnumerator RushLargerThanTheWave_GivesEveryGuestTheNeedOnlyOnce()
         {
             SceneManager.sceneLoaded += RemoveGameSaver;
             SceneManager.LoadScene("GameWorld");
-            yield return null;
-            yield return null;
+            yield return Frames(2); // Loads the scene and runs every Start.
             var waves = Object.FindAnyObjectByType<WaveManager>();
             var boosts = Object.FindAnyObjectByType<BoostSystem>();
             var building = Object.FindAnyObjectByType<BuildingSystem>().Buildings.First(b => !b.HasWorker);
@@ -56,7 +70,7 @@ namespace ResortEmpire.Tests
 
             Assert.IsTrue(waves.StartWave());
             Assert.IsTrue(waves.DebugSkipArrival(), "Every guest of the wave is on the island.");
-            yield return null; // The rush starts and deals out its units.
+            yield return Frames(1); // The rush starts and deals out its units.
 
             NeedType need = building.ServedNeed;
             Assert.That(waves.Guests, Is.Not.Empty);
