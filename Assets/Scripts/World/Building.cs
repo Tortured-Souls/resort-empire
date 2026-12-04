@@ -22,6 +22,16 @@ namespace ResortEmpire.World
 
         internal const int QueueWarningThreshold = 3;
 
+        /// <summary>Where a visitor shows while using the building, sitting or standing.</summary>
+        [Serializable]
+        public struct VisitorPivot
+        {
+            public Transform point;
+
+            [Tooltip("The visitor stands here instead of sitting.")]
+            public bool standing;
+        }
+
         [SerializeField] private string displayName = "Building";
         [SerializeField] private Transform entrance;
         [SerializeField, Min(1)] private int capacity = 1;
@@ -47,10 +57,7 @@ namespace ResortEmpire.World
 
         [Header("Visitor pivots")]
         [Tooltip("Where visitors show while using the building, one per slot; each pivot marks the visitor's feet. Visitors beyond the pivot count stay inside, hidden.")]
-        [SerializeField] private Transform[] pivots = Array.Empty<Transform>();
-
-        [Tooltip("Visitors stand on the pivots instead of sitting.")]
-        [SerializeField] private bool standingOnly;
+        [SerializeField] private VisitorPivot[] pivots = Array.Empty<VisitorPivot>();
 
         [Header("Boost")]
         [SerializeField] private Color boostTint = new(1f, 0.92f, 0.55f, 1f);
@@ -111,11 +118,8 @@ namespace ResortEmpire.World
         public int CapacityAt(int buildingLevel) =>
             buildingLevel <= capacityPerLevel.Length ? Mathf.Max(1, capacityPerLevel[buildingLevel - 1]) : capacity;
 
-        /// <summary>True when visitors stand on the pivots instead of sitting.</summary>
-        public bool StandingOnly => standingOnly;
-
-        /// <summary>Visitor pivots by slot; null entries are slots without a pivot.</summary>
-        public IReadOnlyList<Transform> Pivots => pivots;
+        /// <summary>Visitor pivots by slot. Entries without a point are slots without a pivot.</summary>
+        public IReadOnlyList<VisitorPivot> Pivots => pivots;
 
         public NeedType ServedNeed => servedNeed;
 
@@ -192,19 +196,22 @@ namespace ResortEmpire.World
         private Vector3 QueueSlot(int index) => EntrancePosition + (Vector3)(queueStep * index);
 
         /// <summary>
-        /// Pivot of the slot <paramref name="visitor"/> occupies. False when the slot has no pivot: the
-        /// visitor stays inside, out of sight, and <paramref name="position"/> is the entrance.
+        /// Pivot of the slot <paramref name="visitor"/> occupies and whether the visitor stands there. False
+        /// when the slot has no pivot. The visitor then stays inside, out of sight, and <paramref name="position"/>
+        /// is the entrance.
         /// </summary>
-        public bool TryGetPivot(GameObject visitor, out Vector3 position)
+        public bool TryGetPivot(GameObject visitor, out Vector3 position, out bool standing)
         {
             int slot = _visitors.IndexOf(visitor);
-            if (slot >= 0 && slot < pivots.Length && pivots[slot] != null)
+            if (slot >= 0 && slot < pivots.Length && pivots[slot].point != null)
             {
-                position = pivots[slot].position;
+                position = pivots[slot].point.position;
+                standing = pivots[slot].standing;
                 return true;
             }
 
             position = EntrancePosition;
+            standing = false;
             return false;
         }
 
@@ -318,19 +325,28 @@ namespace ResortEmpire.World
             if (workerFigure != null) workerFigure.enabled = _hasWorker;
         }
 
-        // "+N" right behind the last visible guest while more guests wait than are shown.
+        /// <summary>
+        /// Local bounds of the building picture (the collider footprint without a sprite); badges
+        /// over the building are placed from it.
+        /// </summary>
+        public Bounds BodyBounds
+        {
+            get
+            {
+                if (TryGetComponent(out SpriteRenderer body) && body.sprite != null) return body.localBounds;
+                if (TryGetComponent(out BoxCollider2D footprint)) return new Bounds(footprint.offset, footprint.size);
+                return default;
+            }
+        }
+
+        // "+N" bubble in the corner of the building while more guests wait than are shown.
         private void RefreshOverflowLabel()
         {
             int hidden = HiddenQueueCount;
-            if (hidden <= 0)
-            {
-                if (_overflowLabel != null) _overflowLabel.gameObject.SetActive(false);
-                return;
-            }
+            if (hidden <= 0 && _overflowLabel == null) return;
 
             if (_overflowLabel == null) _overflowLabel = QueueOverflowLabel.Create(this);
-            _overflowLabel.gameObject.SetActive(true);
-            _overflowLabel.Show(hidden, QueueSlot(visibleQueue));
+            _overflowLabel.Show(hidden);
         }
 
         private void RefreshQueueWarning()
