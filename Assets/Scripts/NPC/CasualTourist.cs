@@ -23,6 +23,10 @@ namespace ResortEmpire.NPC
         private SpriteRenderer _renderer;
         private IReadOnlyList<Building> _buildings;
         private Building _target;
+        private Building _inside;
+        private readonly List<Vector2> _path = new();
+        private int _waypoint;
+        private static readonly List<Rect> Footprints = new();
         private float _serviceProgress;
         private float _walkTime;
         private bool _wavePaused;
@@ -51,6 +55,7 @@ namespace ResortEmpire.NPC
             if (ship == null) throw new ArgumentNullException(nameof(ship));
             if (buildings == null) throw new ArgumentNullException(nameof(buildings));
             ReleaseBuilding();
+            _inside = null;
             _buildings = buildings;
             transform.position = ship.SpawnPoint.position;
             _visiting = true;
@@ -78,8 +83,8 @@ namespace ResortEmpire.NPC
             ShowStanding();
 
             if (_state.Current != NpcState.UsingBuilding) return;
-            if (!_target.StandingOnly) _renderer.sprite = seatedSprite;
-            _renderer.enabled = _target.TryGetPivot(gameObject, out _);
+            _renderer.enabled = _target.TryGetPivot(gameObject, out _, out bool standing);
+            if (!standing) _renderer.sprite = seatedSprite;
         }
 
         /// <summary>Call with true in WAVE_PAUSED and false on resuming. Does not reset any state.</summary>
@@ -113,7 +118,7 @@ namespace ResortEmpire.NPC
             switch (_state.Current)
             {
                 case NpcState.WalkingToBuilding:
-                    if (MoveTo(_target.EntrancePosition, deltaTime))
+                    if (FollowPath(deltaTime))
                     {
                         _target.JoinQueue(gameObject);
                         _state.SetState(NpcState.Waiting);
@@ -127,6 +132,7 @@ namespace ResortEmpire.NPC
                     _renderer.enabled = _target.IsShownInQueue(gameObject);
                     if (MoveTo(_target.QueuePosition(gameObject), deltaTime) && _target.TryEnter(gameObject))
                     {
+                        _inside = _target;
                         _renderer.enabled = true;
                         _state.SetState(NpcState.WalkingToSeat);
                     }
@@ -135,11 +141,11 @@ namespace ResortEmpire.NPC
                 case NpcState.WalkingToSeat:
                     need.Wait(deltaTime);
                     // Without a pivot the guest walks in through the entrance and stays out of sight.
-                    bool shown = _target.TryGetPivot(gameObject, out Vector3 pivot);
+                    bool shown = _target.TryGetPivot(gameObject, out Vector3 pivot, out bool standing);
                     if (MoveTo(pivot, deltaTime))
                     {
                         _state.SetState(NpcState.UsingBuilding);
-                        if (_target.StandingOnly) ShowStanding();
+                        if (standing) ShowStanding();
                         else _renderer.sprite = seatedSprite;
                         _renderer.enabled = shown;
                     }
@@ -178,9 +184,40 @@ namespace ResortEmpire.NPC
                 if (building == null || !building.isActiveAndEnabled || building.ServedNeed != type) continue;
                 _target = building;
                 _state.SetState(NpcState.WalkingToBuilding);
+                PlanPath();
                 return;
             }
             // Missing services leave the need pending; they are never silently skipped.
+        }
+
+        // Guests walk around the buildings and leave the one they are in through its entrance.
+        private void PlanPath()
+        {
+            Footprints.Clear();
+            foreach (var building in _buildings)
+            {
+                var spot = building != null ? building.GetComponentInParent<BuildingSpot>() : null;
+                if (spot != null) Footprints.Add(spot.Footprint);
+            }
+
+            _path.Clear();
+            _waypoint = 0;
+            Vector2 from = transform.position;
+            if (_inside != null)
+            {
+                from = _inside.EntrancePosition;
+                _path.Add(from);
+                _inside = null;
+            }
+
+            Footpath.Find(from, _target.EntrancePosition, Footprints, _path);
+        }
+
+        // True once the last waypoint is reached.
+        private bool FollowPath(float deltaTime)
+        {
+            if (_waypoint < _path.Count && MoveTo(_path[_waypoint], deltaTime)) _waypoint++;
+            return _waypoint >= _path.Count;
         }
 
         private bool MoveTo(Vector3 destination, float deltaTime)

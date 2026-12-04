@@ -45,6 +45,8 @@ namespace ResortEmpire.World
         private int _waveGuests;
         private float _arrivalElapsed;
         private bool _arrivalOpen;
+        private readonly System.Random _random = new();
+        private List<float> _disembarkTimes = new();
         private NeedQueueMonitor _queues;
 
         /// <summary>Raised with the previous and the new state.</summary>
@@ -83,8 +85,9 @@ namespace ResortEmpire.World
         public IReadOnlyList<CasualTourist> Guests => _guests;
 
         /// <summary>
-        /// Result of the last resolved wave: its satisfaction, rating and the coins and Energy
-        /// paid out on <see cref="ClaimRewards"/>. Null before the first wave is resolved.
+        /// Result of the last resolved wave: guests served, satisfaction, the breakdown per need
+        /// and the coins and Energy paid out on <see cref="ClaimRewards"/>. Null before the first
+        /// wave is resolved.
         /// </summary>
         public WaveReport Report => _report;
 
@@ -119,7 +122,7 @@ namespace ResortEmpire.World
             _ship = _world != null ? _world.CruiseShip : null;
             if (_ship != null && guestPrefab != null && buildingSystem != null)
             {
-                buildingSystem.SetUpgradesAllowed(AllowsUpgrades(_state));
+                buildingSystem.SetWaveState(_state);
                 return;
             }
 
@@ -215,6 +218,9 @@ namespace ResortEmpire.World
             RemoveGuests();
             CollectServices();
             _wave = snapshot.wave;
+            // The save does not keep the guest count of the wave; without it no more guests
+            // would step off the ship when the game was closed during the arrival (SCRUM-198).
+            PlanWave();
             _arrivalElapsed = snapshot.arrivalElapsed;
             _arrivalOpen = snapshot.arrivalOpen;
 
@@ -240,6 +246,7 @@ namespace ResortEmpire.World
                 _guests[i].RestoreVisit(_buildings, saved.position, saved.state, _world.FindBuilding(saved.targetSpot), saved.serviceProgress);
             }
 
+            _disembarkTimes = DisembarkSchedule.Create(_waveGuests, waveTimer, _random);
             if (_arrivalOpen && snapshot.state == WaveState.WaveActive) _ship.Dock();
             SetState(snapshot.state);
             if (snapshot.state == WaveState.WaveComplete)
@@ -256,13 +263,14 @@ namespace ResortEmpire.World
         /// </summary>
         public bool StartWave()
         {
-            if (_state != WaveState.AwaitingWave) return false;
+            if (!WaveRules.Allows(_state, WaveAction.StartWave)) return false;
 
             CollectServices();
             Queues.Reset();
             _wave++;
             PlanWave();
             _arrivalElapsed = 0f;
+            _disembarkTimes = DisembarkSchedule.Create(_waveGuests, waveTimer, _random);
             SetState(WaveState.WaveIncoming);
             return true;
         }
@@ -384,7 +392,7 @@ namespace ResortEmpire.World
             return true;
         }
 
-        // The ship is at its dock: WAVE_ACTIVE begins and the first guest steps off at once.
+        // The ship is at its dock: WAVE_ACTIVE begins and the first group steps off at once.
         private void BeginArrival()
         {
             _arrivalOpen = true;
@@ -396,9 +404,7 @@ namespace ResortEmpire.World
         {
             _arrivalElapsed = Mathf.Min(_arrivalElapsed + deltaTime, waveTimer);
 
-            // Guest k disembarks at k * waveTimer / _waveGuests, so the last one is off the
-            // ship before the timer runs out.
-            while (_guests.Count < _waveGuests && _guests.Count * waveTimer <= _arrivalElapsed * _waveGuests)
+            while (_guests.Count < _disembarkTimes.Count && _disembarkTimes[_guests.Count] <= _arrivalElapsed)
             {
                 SpawnGuest();
             }
@@ -455,7 +461,8 @@ namespace ResortEmpire.World
         {
             foreach (var guest in _guests)
             {
-                if (guest != null && !guest.StateMachine.Is(NpcState.Completed)) return false;
+                // A sudden rush can give a finished guest a new need before the guest notices it.
+                if (guest != null && (!guest.StateMachine.Is(NpcState.Completed) || guest.Needs.Current != null)) return false;
             }
 
             return true;
@@ -468,7 +475,7 @@ namespace ResortEmpire.World
             OfferRewards();
         }
 
-        // Until the wave report (SCRUM-172) listens, there is nothing to show before claiming.
+        // Without the wave report panel in the scene there is nothing to show before claiming.
         private void OfferRewards()
         {
             if (WaveCompleted != null) WaveCompleted.Invoke();
@@ -492,21 +499,21 @@ namespace ResortEmpire.World
             return result;
         }
 
-        // Rating and rewards of the wave (build document §4.4, §4.6, §4.8). Every guest has been
-        // served, so the units of the wave are all the needs its guests carried.
+        // Rating, breakdown and rewards of the wave (build document §4.4, §4.6, §4.8).
         private WaveReport CreateReport()
         {
             _waveNeeds.Clear();
+            int guestsTotal = 0;
+            int guestsServed = 0;
             foreach (var guest in _guests)
             {
-                if (guest != null) _waveNeeds.AddRange(guest.Needs.Needs);
+                if (guest == null) continue;
+                guestsTotal++;
+                if (guest.StateMachine.Is(NpcState.Completed)) guestsServed++;
+                _waveNeeds.AddRange(guest.Needs.Needs);
             }
 
-            var report = new WaveReport
-            {
-                Wave = _wave,
-                Satisfaction = WaveSatisfaction.Calculate(_waveNeeds, satisfaction)
-            };
+            var report = WaveReportBuilder.Create(_wave, guestsServed, guestsTotal, _waveNeeds, satisfaction);
             report.CoinsEarned = CoinWallet.RewardForWave(_waveNeeds.Count, report.Stars, report.IsPerfect);
             report.EnergyEarned = EnergyWallet.RewardForStars(report.Stars);
             report.ResortValueGained = ResortValue.BonusForWave(report.IsPerfect);
@@ -546,15 +553,11 @@ namespace ResortEmpire.World
             _guests.Clear();
         }
 
-        // WR6: no upgrades during a wave; plots and upgrades are for the time between waves.
-        private static bool AllowsUpgrades(WaveState state) =>
-            state is WaveState.AwaitingWave or WaveState.Upgrade;
-
         private void SetState(WaveState next)
         {
             var previous = _state;
             _state = next;
-            buildingSystem.SetUpgradesAllowed(AllowsUpgrades(next));
+            buildingSystem.SetWaveState(next);
             StateChanged?.Invoke(previous, next);
         }
     }
