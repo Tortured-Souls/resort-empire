@@ -40,6 +40,35 @@ namespace ResortEmpire.World
             if (Instance == this) Instance = null;
         }
 
+        /// <summary>Building standing on the spot with <paramref name="spotIndex"/>.</summary>
+        /// <param name="spotIndex">Index of the building spot.</param>
+        /// <returns>The building, or null when the spot is empty or unknown.</returns>
+        public Building FindBuilding(int spotIndex)
+        {
+            foreach (var spot in buildingSpots)
+            {
+                if (spot.Index == spotIndex && spot.IsOccupied && spot.Building.TryGetComponent(out Building building))
+                    return building;
+            }
+
+            return null;
+        }
+
+        /// <summary>Index of the spot <paramref name="building"/> stands on.</summary>
+        /// <param name="building">A building on the island.</param>
+        /// <returns>The spot index, or <see cref="WaveSnapshot.NoSpot"/> when the building is not on a spot.</returns>
+        public int SpotIndexOf(Building building)
+        {
+            if (building == null) return WaveSnapshot.NoSpot;
+
+            foreach (var spot in buildingSpots)
+            {
+                if (spot.Building == building.gameObject) return spot.Index;
+            }
+
+            return WaveSnapshot.NoSpot;
+        }
+
         /// <summary>First spot without a building, or null when the island is full.</summary>
         public BuildingSpot FindFreeSpot()
         {

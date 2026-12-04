@@ -123,6 +123,18 @@ namespace ResortEmpire.World
             return true;
         }
 
+        /// <summary>
+        /// Debug panel only (SCRUM-140): removes the building and locks the plot again. The next
+        /// <see cref="Refresh"/> puts it back up for sale if its wave is completed.
+        /// </summary>
+        public void Demolish()
+        {
+            if (_state != PlotState.Unlocked) return;
+
+            Spot.Clear();
+            SetState(PlotState.Locked);
+        }
+
         public void OnPointerClick(PointerEventData eventData)
         {
             if (eventData.button == PointerEventData.InputButton.Left) Clicked?.Invoke(this);
@@ -164,9 +176,7 @@ namespace ResortEmpire.World
             if (sign != null)
             {
                 sign.gameObject.SetActive(!unlocked);
-                sign.text = _state == PlotState.Locked
-                    ? $"{displayName}\n<size=85%>after wave {unlockAfterWave}</size>"
-                    : $"{displayName}\n<size=85%>{price:N0} coins</size>";
+                sign.text = SignText(_state, displayName, unlockAfterWave, price);
             }
 
             if (marker != null)
@@ -175,5 +185,17 @@ namespace ResortEmpire.World
                 marker.localPosition = _markerBase;
             }
         }
+
+        /// <summary>
+        /// Sign text for a plot in <paramref name="state"/>: a locked plot only says after which wave
+        /// it opens, an open one shows the building and its price in coins.
+        /// </summary>
+        public static string SignText(PlotState state, string name, int unlockAfterWave, int price) => state switch
+        {
+            // One short line is the easiest to read on the small board (SCRUM-152).
+            PlotState.Locked => $"After wave {unlockAfterWave}",
+            PlotState.Available or PlotState.NotAffordable => $"{name}\n<size=85%>{price:N0} coins</size>",
+            _ => name
+        };
     }
 }

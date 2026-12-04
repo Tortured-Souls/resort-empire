@@ -40,6 +40,14 @@ namespace ResortEmpire.NPC
         /// <summary>Adds a request after the others, also during a visit or after it was completed.</summary>
         public void AddNeed(NeedType type) => needs.Add(new Need(type));
 
+        /// <summary>Replaces the needs with saved ones, keeping their waiting times and completion.</summary>
+        /// <param name="saved">Needs read from a save.</param>
+        public void Restore(IEnumerable<Need> saved)
+        {
+            needs.Clear();
+            needs.AddRange(saved);
+        }
+
         internal void CompleteCurrent()
         {
             var need = Current;
