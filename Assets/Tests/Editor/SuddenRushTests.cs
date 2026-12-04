@@ -84,8 +84,11 @@ namespace ResortEmpire.Tests
             var labels = toast.GetComponentsInChildren<TMP_Text>().Select(label => label.text).ToList();
             Assert.Contains($"{waves.PlannedGuests} guests suddenly want to go there.", labels,
                 "The rush is cut down to one unit per guest of the wave.");
-            var boostButton = toast.GetComponentsInChildren<Button>().Single(button => button.name == "BoostButton");
-            Assert.AreEqual($"Boost: {boosts.EnergyCost} Energy", boostButton.GetComponentInChildren<TMP_Text>().text);
+            var buttons = toast.GetComponentsInChildren<Button>().ToDictionary(button => button.name);
+            Assert.AreEqual("Move Worker here", buttons["MoveWorkerButton"].GetComponentInChildren<TMP_Text>().text);
+            Assert.AreEqual($"Use {boosts.EnergyCost} Energy to serve faster", buttons["BoostButton"].GetComponentInChildren<TMP_Text>().text);
+            Assert.AreEqual("Ignore", buttons["IgnoreButton"].GetComponentInChildren<TMP_Text>().text,
+                "The prompt offers the three choices of the build document.");
         }
     }
 }

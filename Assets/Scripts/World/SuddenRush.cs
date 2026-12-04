@@ -116,13 +116,17 @@ namespace ResortEmpire.World
 
             _unitsLeft = _units;
             var building = _building;
+            // The three choices of the build document (§4.6). The boost names its price before the
+            // player taps it.
             Notifications.ShowQueueWarning($"Sudden rush at {building.DisplayName}!", $"{_units} guests suddenly want to go there.",
                 () => this != null && waveManager.State == WaveState.WaveActive && building != null && !building.HasWorker,
                 buildingSystem.HasWorkerToMove,
                 () => buildingSystem.MoveRandomWorkerTo(building),
-                () => boostSystem != null && boostSystem.CanBoost(building),
-                () => boostSystem.TryBoost(building),
-                boostSystem.EnergyCost);
+                moveLabel: "Move Worker here",
+                canBoost: () => boostSystem != null && boostSystem.CanBoost(building),
+                boost: () => boostSystem.TryBoost(building),
+                boostLabel: $"Use {boostSystem.EnergyCost} Energy to serve faster",
+                ignorable: true);
             return true;
         }
     }
