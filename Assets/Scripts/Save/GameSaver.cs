@@ -154,7 +154,8 @@ namespace ResortEmpire.Save
             return data;
         }
 
-        private void Save()
+        /// <summary>Writes the current game to the local save right away, e.g. before leaving the scene.</summary>
+        public void Save()
         {
             var world = GameWorldController.Instance;
             if (!_loaded || world == null) return;
