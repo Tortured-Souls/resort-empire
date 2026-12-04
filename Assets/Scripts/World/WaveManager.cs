@@ -460,7 +460,8 @@ namespace ResortEmpire.World
         {
             foreach (var guest in _guests)
             {
-                if (guest != null && !guest.StateMachine.Is(NpcState.Completed)) return false;
+                // A sudden rush can give a finished guest a new need before the guest notices it.
+                if (guest != null && (!guest.StateMachine.Is(NpcState.Completed) || guest.Needs.Current != null)) return false;
             }
 
             return true;

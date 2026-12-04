@@ -301,7 +301,7 @@ namespace ResortEmpire.World
             return true;
         }
 
-        private bool HasWorkerToMove()
+        internal bool HasWorkerToMove()
         {
             foreach (var building in _buildings)
                 if (CanDonateWorker(building)) return true;
@@ -311,10 +311,8 @@ namespace ResortEmpire.World
         private static bool CanDonateWorker(Building building) =>
             building != null && building.isActiveAndEnabled && building.HasWorker;
 
-        private void MoveRandomWorkerTo(Building target)
+        internal void MoveRandomWorkerTo(Building target)
         {
-            if (!target.NeedsQueueWarning) return;
-
             // Reservoir sampling gives each currently staffed building the same chance, without a list.
             Building donor = null;
             int count = 0;

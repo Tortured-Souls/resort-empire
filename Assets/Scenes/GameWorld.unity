@@ -4725,6 +4725,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1177411213}
   - component: {fileID: 1177411212}
+  - component: {fileID: 1177411214}
   m_Layer: 0
   m_Name: WaveManager
   m_TagString: Untagged
@@ -4750,6 +4751,25 @@ MonoBehaviour:
   demandGrowthPerWave: 0.25
   waveTimer: 90
   incomingSeconds: 3
+--- !u!114 &1177411214
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1177411211}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92278c6c398c847e2af8343a5fc22ef9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.SuddenRush
+  waveManager: {fileID: 1177411212}
+  buildingSystem: {fileID: 779624770}
+  boostSystem: {fileID: 779624771}
+  rushWave: 2
+  rushTime: 45
+  rushUnits: 6
+  rushDuration: 10
 --- !u!4 &1177411213
 Transform:
   m_ObjectHideFlags: 0
