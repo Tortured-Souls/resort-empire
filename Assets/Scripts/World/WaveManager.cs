@@ -501,7 +501,7 @@ namespace ResortEmpire.World
             else ClaimRewards();
         }
 
-        // Until the upgrade suggestion (SCRUM-154) listens, there is nothing to upgrade or skip.
+        // Without the upgrade suggestion (SCRUM-154) in the scene there is nothing to upgrade or skip.
         private void OfferUpgrade()
         {
             if (UpgradeOffered != null) UpgradeOffered.Invoke();
