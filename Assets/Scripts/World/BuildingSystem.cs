@@ -9,9 +9,9 @@ namespace ResortEmpire.World
     /// Owns the buildings of the resort and their workers: places the starting buildings,
     /// unlocks plots after waves and sells them for coins. There is always one worker fewer than
     /// buildings, each worker stands on a building, and moving one is free and instant in any
-    /// state (build document §4.5). The wave manager reports progress through
-    /// <see cref="CompleteWave"/> and <see cref="SetUpgradesAllowed"/>; plots can only be bought
-    /// and buildings upgraded between waves, in AWAITING_WAVE and UPGRADE.
+    /// state but WAVE_PAUSED (build document §4.5). The wave manager reports progress through
+    /// <see cref="CompleteWave"/> and <see cref="SetWaveState"/>; what the wave state allows comes
+    /// from <see cref="WaveRules"/>.
     /// </summary>
     public sealed class BuildingSystem : MonoBehaviour
     {
@@ -39,7 +39,7 @@ namespace ResortEmpire.World
         /// </summary>
         public const float SlowServiceToastCooldown = 20f;
         private int _completedWaves;
-        private bool _upgradesAllowed = true;
+        private WaveState _waveState = WaveState.AwaitingWave;
 
         /// <summary>Raised after a plot was bought and its building placed.</summary>
         public event Action<Building> BuildingPurchased;
@@ -69,14 +69,16 @@ namespace ResortEmpire.World
         public int CompletedWaves => _completedWaves;
 
         /// <summary>
-        /// True in AWAITING_WAVE and UPGRADE, the only states in which plots can be bought and
-        /// buildings upgraded.
+        /// True when the wave state allows upgrading buildings and buying plots, see
+        /// <see cref="WaveRules"/>.
         /// </summary>
-        public bool UpgradesAllowed => _upgradesAllowed;
+        public bool UpgradesAllowed => Allows(WaveAction.Upgrade);
 
         /// <summary>True when <paramref name="building"/> can be upgraded right now.</summary>
         public bool CanUpgrade(Building building) =>
-            building != null && _upgradesAllowed && building.CanUpgrade && wallet != null && wallet.CanAfford(building.UpgradePrice);
+            building != null && Allows(WaveAction.Upgrade) && building.CanUpgrade && wallet != null && wallet.CanAfford(building.UpgradePrice);
+
+        private bool Allows(WaveAction action) => WaveRules.Allows(_waveState, action);
 
         private void Awake()
         {
@@ -211,18 +213,18 @@ namespace ResortEmpire.World
             RefreshPlots();
         }
 
-        /// <summary>Called by the wave manager when entering or leaving AWAITING_WAVE or UPGRADE.</summary>
-        public void SetUpgradesAllowed(bool allowed)
+        /// <summary>Called by the wave manager on every change of the wave state.</summary>
+        public void SetWaveState(WaveState state)
         {
-            _upgradesAllowed = allowed;
-            if (!allowed && purchasePanel != null) purchasePanel.Hide();
-            if (allowed) SuggestUpgrades();
+            _waveState = state;
+            if (!Allows(WaveAction.BuyPlot) && purchasePanel != null) purchasePanel.Hide();
+            if (Allows(WaveAction.Upgrade)) SuggestUpgrades();
         }
 
         /// <summary>Buys <paramref name="plot"/>: pays, places the building and staffs it with a new worker.</summary>
         public bool TryPurchase(BuildingPlot plot)
         {
-            if (plot == null || !_upgradesAllowed || plot.State != PlotState.Available) return false;
+            if (plot == null || !Allows(WaveAction.BuyPlot) || plot.State != PlotState.Available) return false;
             if (wallet == null || !wallet.CanAfford(plot.Price)) return false;
             if (!plot.TryBuild(out var building)) return false;
 
@@ -239,13 +241,13 @@ namespace ResortEmpire.World
 
         /// <summary>
         /// Moves the worker of <paramref name="from"/> to <paramref name="to"/>: free, instant and
-        /// allowed during a wave too (WR5). Each building has one worker slot, so
+        /// allowed during a wave too (WR5), except in WAVE_PAUSED. Each building has one worker slot, so
         /// <paramref name="to"/> must be without a worker. Guests already seated in both buildings
         /// change speed right away.
         /// </summary>
         public bool TryMoveWorker(Building from, Building to)
         {
-            if (from == to || !_buildings.Contains(from) || !_buildings.Contains(to)) return false;
+            if (from == to || !Allows(WaveAction.MoveWorker) || !_buildings.Contains(from) || !_buildings.Contains(to)) return false;
             if (!from.HasWorker || to.HasWorker) return false;
 
             to.SetWorker(true);
@@ -342,7 +344,7 @@ namespace ResortEmpire.World
         // Suggests every upgrade the player can afford, each level only once.
         private void SuggestUpgrades()
         {
-            if (!_upgradesAllowed) return;
+            if (!Allows(WaveAction.Upgrade)) return;
 
             foreach (var building in _buildings)
             {
@@ -358,7 +360,7 @@ namespace ResortEmpire.World
 
         private void OnPlotClicked(BuildingPlot plot)
         {
-            if (!_upgradesAllowed || !plot.IsForSale || purchasePanel == null) return;
+            if (!Allows(WaveAction.BuyPlot) || !plot.IsForSale || purchasePanel == null) return;
             if (workerPanel != null) workerPanel.Hide();
             purchasePanel.Show(plot);
         }

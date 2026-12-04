@@ -26,7 +26,7 @@ namespace ResortEmpire.UI
 
             _button.onClick.AddListener(StartWave);
             waveManager.StateChanged += OnWaveStateChanged;
-            gameObject.SetActive(waveManager.State == WaveState.AwaitingWave);
+            gameObject.SetActive(WaveRules.Allows(waveManager.State, WaveAction.StartWave));
         }
 
         private void OnDestroy()
@@ -40,7 +40,7 @@ namespace ResortEmpire.UI
 
         private void OnWaveStateChanged(WaveState previous, WaveState next)
         {
-            gameObject.SetActive(next == WaveState.AwaitingWave);
+            gameObject.SetActive(WaveRules.Allows(next, WaveAction.StartWave));
         }
     }
 }
