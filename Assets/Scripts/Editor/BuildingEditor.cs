@@ -39,7 +39,7 @@ namespace ResortEmpire.EditorTools
             int pivotCount = 0;
             for (int i = 0; i < _pivots.arraySize; i++)
             {
-                if (_pivots.GetArrayElementAtIndex(i).objectReferenceValue != null) pivotCount++;
+                if (_pivots.GetArrayElementAtIndex(i).FindPropertyRelative("point").objectReferenceValue != null) pivotCount++;
             }
 
             int[] capacities = Enumerable.Range(1, Building.MaxLevel).Select(building.CapacityAt).ToArray();
@@ -63,14 +63,14 @@ namespace ResortEmpire.EditorTools
         {
             var building = (Building)target;
             CasualTourist guest = Guest;
-            Sprite sprite = guest == null ? null : building.StandingOnly ? guest.StandingSprite : guest.SeatedSprite;
             float guestScale = guest == null ? 1f : guest.transform.localScale.x;
 
             for (int i = 0; i < building.Pivots.Count; i++)
             {
-                Transform pivot = building.Pivots[i];
+                Transform pivot = building.Pivots[i].point;
                 if (pivot == null) continue;
 
+                Sprite sprite = guest == null ? null : building.Pivots[i].standing ? guest.StandingSprite : guest.SeatedSprite;
                 Vector3 position = pivot.position;
                 DrawGhost(sprite, position, guestScale);
 
@@ -91,7 +91,7 @@ namespace ResortEmpire.EditorTools
         private void AddPivot(Building building)
         {
             int index = _pivots.arraySize;
-            var previous = index > 0 ? _pivots.GetArrayElementAtIndex(index - 1).objectReferenceValue as Transform : null;
+            var previous = index > 0 ? _pivots.GetArrayElementAtIndex(index - 1).FindPropertyRelative("point").objectReferenceValue as Transform : null;
             Vector3 localPosition = previous != null
                 ? previous.localPosition + Vector3.right * 0.2f
                 : building.transform.InverseTransformPoint(building.EntrancePosition) + Vector3.up * 0.3f;
@@ -104,7 +104,8 @@ namespace ResortEmpire.EditorTools
             pivot.localScale = Vector3.one;
 
             _pivots.arraySize = index + 1;
-            _pivots.GetArrayElementAtIndex(index).objectReferenceValue = pivot;
+            // The new entry copies the previous one, so it keeps its standing flag.
+            _pivots.GetArrayElementAtIndex(index).FindPropertyRelative("point").objectReferenceValue = pivot;
             serializedObject.ApplyModifiedProperties();
         }
 

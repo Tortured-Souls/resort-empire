@@ -181,6 +181,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.BuildingSpot
   index: 5
   size: {x: 1.6, y: 1.6}
+  buildingOffset: {x: 0, y: 0}
 --- !u!4 &46638748
 Transform:
   m_ObjectHideFlags: 0
@@ -1077,6 +1078,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.BuildingSpot
   index: 4
   size: {x: 1.6, y: 1.6}
+  buildingOffset: {x: 0, y: 0}
 --- !u!114 &181082117
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1096,6 +1098,8 @@ MonoBehaviour:
   ground: {fileID: 752411992}
   signBoard: {fileID: 2081550022}
   sign: {fileID: 597995743}
+  signOutlineColor: {r: 0.25, g: 0.13, b: 0.05, a: 1}
+  signOutlineWidth: 0.3
   marker: {fileID: 847557280}
   lockedTint: {r: 0.78, g: 0.78, b: 0.78, a: 1}
   notAffordableTint: {r: 1, g: 0.7, b: 0.7, a: 1}
@@ -1715,6 +1719,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.BuildingSpot
   index: 1
   size: {x: 1.6, y: 1.6}
+  buildingOffset: {x: 0, y: 0}
 --- !u!1 &399764218
 GameObject:
   m_ObjectHideFlags: 0
@@ -2132,6 +2137,64 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_renderer: {fileID: 597995742}
   m_maskType: 0
+--- !u!1 &618547984
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 618547985}
+  - component: {fileID: 618547986}
+  m_Layer: 5
+  m_Name: StatusSlot
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &618547985
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 618547984}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2119895987}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 100, y: 100}
+  m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &618547986
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 618547984}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 306cc8c2b49d7114eaa3623786fc2126, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.LayoutElement
+  m_IgnoreLayout: 0
+  m_MinWidth: -1
+  m_MinHeight: -1
+  m_PreferredWidth: -1
+  m_PreferredHeight: -1
+  m_FlexibleWidth: -1
+  m_FlexibleHeight: -1
+  m_LayoutPriority: 1
+  m_MaxWidth: -1
+  m_MaxHeight: -1
 --- !u!1 &618985672
 GameObject:
   m_ObjectHideFlags: 0
@@ -2413,6 +2476,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.BuildingSpot
   index: 2
   size: {x: 1.6, y: 1.6}
+  buildingOffset: {x: 0, y: 0}
 --- !u!1 &696009536
 GameObject:
   m_ObjectHideFlags: 0
@@ -2717,6 +2781,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.UI.HudController
   reputationSlot: {fileID: 144386484}
   resortValueSlot: {fileID: 1297014763}
+  statusSlot: {fileID: 618547985}
+  statusCard: {fileID: 21300000, guid: 6d0a2e98ac6c54a35919255668a37505, type: 3}
   coinsSlot: {fileID: 866799443}
   gemsSlot: {fileID: 94902048}
   displaySlot: {fileID: 64929048}
@@ -2726,6 +2792,7 @@ MonoBehaviour:
   counterBackground: {fileID: 21300000, guid: 6d0a2e98ac6c54a35919255668a37505, type: 3}
   coins: 0
   coinWallet: {fileID: 2057164495}
+  waveManager: {fileID: 0}
 --- !u!114 &744083735
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2959,6 +3026,7 @@ GameObject:
   - component: {fileID: 779624769}
   - component: {fileID: 779624770}
   - component: {fileID: 779624771}
+  - component: {fileID: 779624772}
   m_Layer: 0
   m_Name: BuildingSystem
   m_TagString: Untagged
@@ -3023,6 +3091,19 @@ MonoBehaviour:
   energyCost: 1
   duration: 15
   serviceMultiplier: 0.5
+--- !u!114 &779624772
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 779624768}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3772e7b1e3a68584abbb06f518f15f78, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.UI.BuildingUnlockPresenter
+  buildingSystem: {fileID: 779624770}
 --- !u!1001 &796398022
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -4654,6 +4735,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.BuildingSpot
   index: 0
   size: {x: 1.6, y: 1.6}
+  buildingOffset: {x: 0, y: 0}
 --- !u!1 &1177411211
 GameObject:
   m_ObjectHideFlags: 0
@@ -4665,6 +4747,7 @@ GameObject:
   - component: {fileID: 1177411213}
   - component: {fileID: 1177411212}
   - component: {fileID: 1177411214}
+  - component: {fileID: 1177411215}
   m_Layer: 0
   m_Name: WaveManager
   m_TagString: Untagged
@@ -4691,6 +4774,25 @@ MonoBehaviour:
   waveTimer: 90
   incomingSeconds: 3
 --- !u!114 &1177411214
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1177411211}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 92278c6c398c847e2af8343a5fc22ef9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.SuddenRush
+  waveManager: {fileID: 1177411212}
+  buildingSystem: {fileID: 779624770}
+  boostSystem: {fileID: 779624771}
+  rushWave: 2
+  rushTime: 45
+  rushUnits: 6
+  rushDuration: 10
+--- !u!114 &1177411215
 MonoBehaviour:
   m_ObjectHideFlags: 0
   m_CorrespondingSourceObject: {fileID: 0}
@@ -6307,6 +6409,8 @@ MonoBehaviour:
   ground: {fileID: 1207925687}
   signBoard: {fileID: 2081550012}
   sign: {fileID: 126455672}
+  signOutlineColor: {r: 0.25, g: 0.13, b: 0.05, a: 1}
+  signOutlineWidth: 0.3
   marker: {fileID: 992877235}
   lockedTint: {r: 0.78, g: 0.78, b: 0.78, a: 1}
   notAffordableTint: {r: 1, g: 0.7, b: 0.7, a: 1}
@@ -6507,6 +6611,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.Save.GameSaver
   buildingSystem: {fileID: 779624770}
   waveManager: {fileID: 1177411212}
+  autosaveIntervalSeconds: 10
 --- !u!1001 &1823606705
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -7483,6 +7588,7 @@ RectTransform:
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
+  - {fileID: 618547985}
   - {fileID: 144386484}
   - {fileID: 1297014763}
   m_Father: {fileID: 744083733}
