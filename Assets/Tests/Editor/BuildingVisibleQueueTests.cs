@@ -70,5 +70,36 @@ namespace ResortEmpire.Tests
         {
             Assert.AreEqual("+5", QueueOverflowLabel.Text(5));
         }
+
+        [Test]
+        public void OverflowCount_ShowsTheFirstNumberAtOnce()
+        {
+            var count = new QueueOverflowLabel.HeldCount();
+
+            Assert.IsTrue(count.TryChange(3, 10f));
+            Assert.AreEqual(3, count.Shown);
+        }
+
+        [Test]
+        public void OverflowCount_DoesNotFlicker_WhenOneGuestGoesInAndTheNextArrives()
+        {
+            var count = new QueueOverflowLabel.HeldCount();
+            count.TryChange(3, 10f);
+
+            Assert.IsFalse(count.TryChange(2, 10.2f), "One guest went in.");
+            Assert.IsFalse(count.TryChange(3, 10.4f), "The next one arrived.");
+            Assert.AreEqual(3, count.Shown);
+        }
+
+        [Test]
+        public void OverflowCount_ChangesOnceTheHoldIsOver()
+        {
+            var count = new QueueOverflowLabel.HeldCount();
+            count.TryChange(3, 10f);
+
+            Assert.IsFalse(count.TryChange(2, 10f + QueueOverflowLabel.HoldSeconds * 0.5f));
+            Assert.IsTrue(count.TryChange(2, 10f + QueueOverflowLabel.HoldSeconds));
+            Assert.AreEqual(2, count.Shown);
+        }
     }
 }
