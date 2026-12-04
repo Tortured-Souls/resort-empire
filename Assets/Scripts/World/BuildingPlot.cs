@@ -123,6 +123,18 @@ namespace ResortEmpire.World
             return true;
         }
 
+        /// <summary>
+        /// Debug panel only (SCRUM-140): removes the building and locks the plot again. The next
+        /// <see cref="Refresh"/> puts it back up for sale if its wave is completed.
+        /// </summary>
+        public void Demolish()
+        {
+            if (_state != PlotState.Unlocked) return;
+
+            Spot.Clear();
+            SetState(PlotState.Locked);
+        }
+
         public void OnPointerClick(PointerEventData eventData)
         {
             if (eventData.button == PointerEventData.InputButton.Left) Clicked?.Invoke(this);
