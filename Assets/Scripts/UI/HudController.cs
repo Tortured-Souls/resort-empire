@@ -14,7 +14,6 @@ namespace ResortEmpire.UI
     {
         [Header("Top left")]
         [SerializeField] private RectTransform reputationSlot;
-        [SerializeField] private RectTransform resortValueSlot;
         [Tooltip("Resort status: Ready for Guests between waves, Wave in progress during one (SCRUM-185).")]
         [SerializeField] private RectTransform statusSlot;
         [Tooltip("Card of the notification toast; the resort status shares its look.")]
@@ -24,11 +23,13 @@ namespace ResortEmpire.UI
         [SerializeField] private RectTransform coinsSlot;
         [SerializeField] private RectTransform gemsSlot;
         [SerializeField] private RectTransform displaySlot;
+        [SerializeField] private RectTransform resortValueSlot;
 
         [Header("Icons")]
         [SerializeField] private Sprite coinIcon;
         [SerializeField] private Sprite gemIcon;
         [SerializeField] private Sprite energyIcon;
+        [SerializeField] private Sprite resortValueIcon;
         [Tooltip("Card of the notification toast; the counters share its look.")]
         [SerializeField] private Sprite counterBackground;
 
@@ -40,6 +41,8 @@ namespace ResortEmpire.UI
         private Counter coinCounter;
         private Counter gemCounter;
         private Counter energyCounter;
+        private Counter resortValueCounter;
+        private ResortValue resortValue;
         private GemWallet gemWallet;
         private EnergyWallet energyWallet;
         private TextMeshProUGUI statusText;
@@ -117,6 +120,20 @@ namespace ResortEmpire.UI
                 UpdateEnergyCount(energyWallet.Balance);
             }
 
+            if (resortValueSlot != null)
+            {
+                resortValueCounter = CreateCounter(resortValueSlot, "ResortValueCounter", "ResortValueIcon", resortValueIcon);
+                if (coinWallet == null)
+                    coinWallet = FindAnyObjectByType<CoinWallet>();
+
+                resortValue = ResortValue.Of(coinWallet);
+                if (resortValue != null)
+                {
+                    resortValue.ValueChanged += UpdateResortValue;
+                    UpdateResortValue(resortValue.Value);
+                }
+            }
+
             if (statusSlot != null)
             {
                 statusText = CreateStatus(statusSlot);
@@ -139,6 +156,7 @@ namespace ResortEmpire.UI
         private const string CoinIconPath = "Assets/Art/UI/CoinIcon.png";
         private const string GemIconPath = "Assets/Art/UI/GemIcon.png";
         private const string EnergyIconPath = "Assets/Art/UI/EnergyIcon.png";
+        private const string ResortValueIconPath = "Assets/Art/UI/ResortValueIcon.png";
         private const string CounterBackgroundPath = "Assets/Art/UI/Card.png";
         private const string StatusCardPath = "Assets/Art/UI/Card.png";
 
@@ -151,6 +169,8 @@ namespace ResortEmpire.UI
                 gemIcon = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(GemIconPath);
             if (energyIcon == null)
                 energyIcon = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(EnergyIconPath);
+            if (resortValueIcon == null)
+                resortValueIcon = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(ResortValueIconPath);
             if (counterBackground == null)
                 counterBackground = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(CounterBackgroundPath);
             if (statusCard == null)
@@ -276,13 +296,15 @@ namespace ResortEmpire.UI
         /// Shows the amount and resizes the counter: it fits at least "1,000", widens for larger
         /// numbers up to MaxCounterWidth, and past that shrinks the font instead.
         /// </summary>
-        private static void SetCount(Counter counter, int amount)
+        private static void SetCount(Counter counter, int amount) => SetCount(counter, Mathf.Max(0, amount).ToString("N0"));
+
+        private static void SetCount(Counter counter, string shown)
         {
             if (counter == null)
                 return;
 
             var text = counter.Text;
-            text.text = Mathf.Max(0, amount).ToString("N0");
+            text.text = shown;
 
             // Measure at full size; auto sizing would otherwise report the shrunken width.
             text.enableAutoSizing = false;
@@ -302,6 +324,8 @@ namespace ResortEmpire.UI
                 coinWallet.BalanceChanged -= UpdateCoinCount;
             if (energyWallet != null)
                 energyWallet.BalanceChanged -= UpdateEnergyCount;
+            if (resortValue != null)
+                resortValue.ValueChanged -= UpdateResortValue;
             if (waveManager != null)
                 waveManager.StateChanged -= UpdateStatus;
         }
@@ -339,6 +363,12 @@ namespace ResortEmpire.UI
         private void UpdateEnergyCount(int amount)
         {
             SetCount(energyCounter, amount);
+        }
+
+        /// <summary>Updates the Resort Value counter; large values are shortened to 12.3K (SCRUM-82).</summary>
+        private void UpdateResortValue(int value)
+        {
+            SetCount(resortValueCounter, ResortValue.Format(value));
         }
 
         /// <summary>The wallet used by gameplay systems to award or spend gems.</summary>
