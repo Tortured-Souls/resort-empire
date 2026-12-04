@@ -1,8 +1,10 @@
 using System;
+using System.Globalization;
 using System.Linq;
 using NUnit.Framework;
 using ResortEmpire.NPC;
 using ResortEmpire.World;
+using UnityEngine;
 
 namespace ResortEmpire.Tests
 {
@@ -55,6 +57,19 @@ namespace ResortEmpire.Tests
         }
 
         [Test]
+        public void Create_NeedThatWaitedLong_NeedsImprovement()
+        {
+            var needs = new[] { new Need(NeedType.Rooms), Waited(NeedType.Food, Settings.patienceFloorAfter) };
+
+            var report = WaveReportBuilder.Create(Wave, 2, 2, needs, Settings);
+
+            CollectionAssert.AreEqual(new[] { "Rooms" }, report.WentWell.Select(result => result.NeedName).ToArray());
+            Assert.AreEqual(1, report.NeedsImprovement.Count);
+            Assert.AreEqual("Food", report.NeedsImprovement[0].NeedName);
+            Assert.AreEqual(Settings.unitFloor, report.NeedsImprovement[0].Satisfaction, Tolerance);
+        }
+
+        [Test]
         public void Create_WithoutNeeds_HasNoBreakdown()
         {
             var report = WaveReportBuilder.Create(Wave, 0, 0, Array.Empty<Need>(), Settings);
@@ -67,6 +82,14 @@ namespace ResortEmpire.Tests
         public void Create_RejectsMissingNeeds()
         {
             Assert.Throws<ArgumentNullException>(() => WaveReportBuilder.Create(Wave, 0, 0, null, Settings));
+        }
+
+        // The waiting time is only recorded by the guest, so the test sets it the way a save is loaded.
+        private static Need Waited(NeedType type, float waitingSeconds)
+        {
+            var need = new Need(type);
+            JsonUtility.FromJsonOverwrite($"{{\"waitingSeconds\": {waitingSeconds.ToString(CultureInfo.InvariantCulture)}}}", need);
+            return need;
         }
     }
 }
