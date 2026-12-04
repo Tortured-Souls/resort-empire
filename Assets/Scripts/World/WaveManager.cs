@@ -45,6 +45,8 @@ namespace ResortEmpire.World
         private int _waveGuests;
         private float _arrivalElapsed;
         private bool _arrivalOpen;
+        private readonly System.Random _random = new();
+        private List<float> _disembarkTimes = new();
         private NeedQueueMonitor _queues;
 
         /// <summary>Raised with the previous and the new state.</summary>
@@ -243,6 +245,7 @@ namespace ResortEmpire.World
                 _guests[i].RestoreVisit(_buildings, saved.position, saved.state, _world.FindBuilding(saved.targetSpot), saved.serviceProgress);
             }
 
+            _disembarkTimes = DisembarkSchedule.Create(_waveGuests, waveTimer, _random);
             if (_arrivalOpen && snapshot.state == WaveState.WaveActive) _ship.Dock();
             SetState(snapshot.state);
             if (snapshot.state == WaveState.WaveComplete)
@@ -266,6 +269,7 @@ namespace ResortEmpire.World
             _wave++;
             PlanWave();
             _arrivalElapsed = 0f;
+            _disembarkTimes = DisembarkSchedule.Create(_waveGuests, waveTimer, _random);
             SetState(WaveState.WaveIncoming);
             return true;
         }
@@ -387,7 +391,7 @@ namespace ResortEmpire.World
             return true;
         }
 
-        // The ship is at its dock: WAVE_ACTIVE begins and the first guest steps off at once.
+        // The ship is at its dock: WAVE_ACTIVE begins and the first group steps off at once.
         private void BeginArrival()
         {
             _arrivalOpen = true;
@@ -399,9 +403,7 @@ namespace ResortEmpire.World
         {
             _arrivalElapsed = Mathf.Min(_arrivalElapsed + deltaTime, waveTimer);
 
-            // Guest k disembarks at k * waveTimer / _waveGuests, so the last one is off the
-            // ship before the timer runs out.
-            while (_guests.Count < _waveGuests && _guests.Count * waveTimer <= _arrivalElapsed * _waveGuests)
+            while (_guests.Count < _disembarkTimes.Count && _disembarkTimes[_guests.Count] <= _arrivalElapsed)
             {
                 SpawnGuest();
             }
