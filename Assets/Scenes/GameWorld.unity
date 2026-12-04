@@ -5725,6 +5725,8 @@ MonoBehaviour:
   needIcons: {fileID: 11400000, guid: a97933405963c428a99eae218ddb20c4, type: 2}
   card: {fileID: 21300000, guid: 6d0a2e98ac6c54a35919255668a37505, type: 3}
   guestTag: {fileID: 21300000, guid: e9ecb96309f864cc7ac748aea8d4a9f3, type: 3}
+  premiumStar: {fileID: 21300000, guid: 5fa0d49470cb9c1846b788e67be259fa, type: 3}
+  premiumCard: {fileID: 21300000, guid: 5ff12b942f4d4ea695eb16844a8331a2, type: 3}
 --- !u!1001 &1134030345
 PrefabInstance:
   m_ObjectHideFlags: 0

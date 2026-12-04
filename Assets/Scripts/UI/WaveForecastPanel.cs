@@ -21,10 +21,16 @@ namespace ResortEmpire.UI
         [SerializeField] private Sprite card;
         [Tooltip("Rounded tag behind the guest count.")]
         [SerializeField] private Sprite guestTag;
+        [Tooltip("Gold star beside the Ocean View name: the premium need, as in the Wave Needs Panel.")]
+        [SerializeField] private Sprite premiumStar;
+        [Tooltip("Card with a gold outline for the Ocean View row, as in the Wave Needs Panel.")]
+        [SerializeField] private Sprite premiumCard;
 
         private const float Padding = 20f;
         private const float Spacing = 10f;
         private const float RowHeight = 60f;
+        private const float PremiumRowHeight = 84f;
+        private const float StarSize = 24f;
         private const float RowIconSize = 44f;
         private const float TagHeight = 34f;
         private const float TagPadding = 16f;
@@ -59,7 +65,7 @@ namespace ResortEmpire.UI
 
             Build();
             waveManager.StateChanged += OnWaveStateChanged;
-            gameObject.SetActive(waveManager.State == WaveState.AwaitingWave);
+            gameObject.SetActive(IsShownIn(waveManager.State));
         }
 
         private void OnDestroy()
@@ -69,8 +75,11 @@ namespace ResortEmpire.UI
 
         private void OnWaveStateChanged(WaveState previous, WaveState next)
         {
-            gameObject.SetActive(next == WaveState.AwaitingWave);
+            gameObject.SetActive(IsShownIn(next));
         }
+
+        /// <summary>The board stands beside <c>Start Wave</c>, so it shows exactly when a wave can start.</summary>
+        public static bool IsShownIn(WaveState state) => WaveRules.Allows(state, WaveAction.StartWave);
 
         private void OnEnable() => _shownWave = -1;
 
@@ -188,8 +197,10 @@ namespace ResortEmpire.UI
         private Row NewRow(NeedType need)
         {
             var row = NewChild(need.ToString(), transform);
-            SetCard(row.gameObject.AddComponent<Image>(), card);
-            row.gameObject.AddComponent<LayoutElement>().preferredHeight = RowHeight;
+            bool premium = WaveNeedsPanel.IsPremium(need);
+            // Gold frame, two lines and stars: the premium need looks the same as in the Wave Needs Panel.
+            SetCard(row.gameObject.AddComponent<Image>(), premium && premiumCard != null ? premiumCard : card);
+            row.gameObject.AddComponent<LayoutElement>().preferredHeight = premium ? PremiumRowHeight : RowHeight;
             var rowLayout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
             rowLayout.padding = new RectOffset(10, 18, 4, 8); // The card's shadow is at the bottom.
             rowLayout.spacing = 12f;
@@ -206,17 +217,53 @@ namespace ResortEmpire.UI
             iconLayout.preferredWidth = RowIconSize;
             iconLayout.preferredHeight = RowIconSize;
 
-            var label = NewText("Name", row, 24f, UIPalette.Text);
+            var label = NewText("Name", premium ? NewNameLine(row) : row, 24f, UIPalette.Text);
             label.enableAutoSizing = true;
             label.fontSizeMin = RowLabelMinSize;
             label.fontSizeMax = 24f;
-            label.text = need == NeedType.OceanView ? "Ocean View" : need.ToString();
-            label.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            label.text = premium ? "Ocean\nView" : need.ToString();
+            if (premium)
+            {
+                label.alignment = TextAlignmentOptions.Center;
+                NewStar(label.transform.parent);
+                label.transform.SetSiblingIndex(1);
+            }
+            else
+            {
+                label.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            }
 
             var units = NewText("Units", row, 26f, UIPalette.Text);
             units.alignment = TextAlignmentOptions.MidlineRight;
 
             return new Row { Root = row.gameObject, Units = units, UnitsLayout = units.gameObject.AddComponent<LayoutElement>() };
+        }
+
+        // Star · name · star: the name line of the premium need; it takes the free width of the row.
+        private RectTransform NewNameLine(Transform parent)
+        {
+            var line = NewChild("NameLine", parent);
+            var layout = line.gameObject.AddComponent<HorizontalLayoutGroup>();
+            layout.childAlignment = TextAnchor.MiddleLeft;
+            layout.spacing = 6f;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = false;
+            layout.childForceExpandHeight = false;
+            line.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            NewStar(line);
+            return line;
+        }
+
+        private void NewStar(Transform parent)
+        {
+            var star = NewChild("Star", parent).gameObject.AddComponent<Image>();
+            star.sprite = premiumStar;
+            star.preserveAspect = true;
+            star.raycastTarget = false;
+            var layout = star.gameObject.AddComponent<LayoutElement>();
+            layout.preferredWidth = StarSize;
+            layout.preferredHeight = StarSize;
         }
 
         private static void SetCard(Image image, Sprite sprite)
