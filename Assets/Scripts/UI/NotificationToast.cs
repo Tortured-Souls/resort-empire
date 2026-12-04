@@ -28,9 +28,11 @@ namespace ResortEmpire.UI
             public readonly string Title, Message;
             public readonly Func<bool> StillRelevant, CanMove, CanBoost;
             public readonly Action Move, Boost;
+            public readonly int BoostCost;
 
             public Notice(string title, string message, Func<bool> stillRelevant = null,
-                Func<bool> canMove = null, Action move = null, Func<bool> canBoost = null, Action boost = null)
+                Func<bool> canMove = null, Action move = null, Func<bool> canBoost = null, Action boost = null,
+                int boostCost = 0)
             {
                 Title = title;
                 Message = message;
@@ -39,6 +41,7 @@ namespace ResortEmpire.UI
                 Move = move;
                 CanBoost = canBoost;
                 Boost = boost;
+                BoostCost = boostCost;
             }
         }
 
@@ -50,6 +53,7 @@ namespace ResortEmpire.UI
         private Vector2 _shownPosition;
         private float _visibility; // 0 = hidden above the top edge, 1 = fully shown.
         private Coroutine _routine;
+        private TMP_Text _boostLabel;
 
         private void Awake()
         {
@@ -59,6 +63,8 @@ namespace ResortEmpire.UI
             closeButton.onClick.AddListener(Dismiss);
             moveWorkerButton.onClick.AddListener(MoveWorker);
             boostButton.onClick.AddListener(UseEnergy);
+            // The button starts hidden, so the search has to include inactive objects.
+            _boostLabel = boostButton.GetComponentInChildren<TMP_Text>(true);
             ApplyVisibility();
         }
 
@@ -83,9 +89,9 @@ namespace ResortEmpire.UI
         }
 
         internal void ShowQueueWarning(string title, string message, Func<bool> stillRelevant,
-            Func<bool> canMove, Action move, Func<bool> canBoost = null, Action boost = null)
+            Func<bool> canMove, Action move, Func<bool> canBoost = null, Action boost = null, int boostCost = 0)
         {
-            var notice = new Notice(title, message, stillRelevant, canMove, move, canBoost, boost);
+            var notice = new Notice(title, message, stillRelevant, canMove, move, canBoost, boost, boostCost);
             if (_current.StillRelevant != null)
                 _waitingWarnings.Enqueue(notice);
             else
@@ -103,6 +109,8 @@ namespace ResortEmpire.UI
             moveWorkerButton.gameObject.SetActive(notice.Move != null);
             boostButton.interactable = notice.CanBoost != null && notice.CanBoost();
             boostButton.gameObject.SetActive(notice.Boost != null);
+            // The price shows on the button, so the player knows the cost before tapping it.
+            if (notice.Boost != null) _boostLabel.text = $"Boost: {notice.BoostCost} Energy";
             LayoutRebuilder.ForceRebuildLayoutImmediate(_rect);
 
             if (_routine != null) StopCoroutine(_routine);

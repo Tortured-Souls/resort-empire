@@ -19,14 +19,15 @@ namespace ResortEmpire.UI
         }
 
         /// <summary>
-        /// Queues an alert with a move worker button, and a use Energy button when <paramref name="boost"/>
-        /// is given, while its building still needs attention.
+        /// Queues an alert with a move worker button, and a boost button priced at
+        /// <paramref name="boostCost"/> Energy when <paramref name="boost"/> is given, while its
+        /// building still needs attention.
         /// </summary>
         public static void ShowQueueWarning(string title, string message, Func<bool> stillRelevant,
-            Func<bool> canMove, Action move, Func<bool> canBoost = null, Action boost = null)
+            Func<bool> canMove, Action move, Func<bool> canBoost = null, Action boost = null, int boostCost = 0)
         {
             if (stillRelevant())
-                GetToast().ShowQueueWarning(title, message, stillRelevant, canMove, move, canBoost, boost);
+                GetToast().ShowQueueWarning(title, message, stillRelevant, canMove, move, canBoost, boost, boostCost);
         }
 
         private static NotificationToast GetToast()
