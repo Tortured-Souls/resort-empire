@@ -374,9 +374,12 @@ namespace ResortEmpire.World
             purchasePanel.Show(plot);
         }
 
-        private void OnBuildingClicked(Building building)
+        private void OnBuildingClicked(Building building) => ShowWorkerPanel(building);
+
+        /// <summary>Opens Worker Allocation for <paramref name="building"/>, e.g. from the wave needs panel.</summary>
+        public void ShowWorkerPanel(Building building)
         {
-            if (workerPanel == null) return;
+            if (workerPanel == null || building == null) return;
             if (purchasePanel != null) purchasePanel.Hide();
             workerPanel.Show(building, _buildings);
         }

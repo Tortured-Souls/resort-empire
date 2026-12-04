@@ -100,6 +100,25 @@ namespace ResortEmpire.World
         /// <summary>Guests waiting in the queues of <paramref name="need"/>, not counting those inside.</summary>
         public int QueueLengthOf(NeedType need) => Queues.WaitingFor(need);
 
+        /// <summary>Units of <paramref name="need"/> the guests of the current wave bring.</summary>
+        public int PlannedUnitsOf(NeedType need) => _needUnits[(int)need];
+
+        /// <summary>Units of <paramref name="need"/> already served in the current wave.</summary>
+        public int ServedUnitsOf(NeedType need)
+        {
+            int served = 0;
+            foreach (var guest in _guests)
+            {
+                if (guest == null) continue;
+                foreach (var guestNeed in guest.Needs.Needs)
+                {
+                    if (guestNeed.Type == need && guestNeed.IsCompleted) served++;
+                }
+            }
+
+            return served;
+        }
+
         private NeedQueueMonitor Queues
         {
             get
