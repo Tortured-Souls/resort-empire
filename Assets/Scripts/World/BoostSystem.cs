@@ -61,7 +61,7 @@ namespace ResortEmpire.World
             if (waveManager != null) waveManager.StateChanged -= OnWaveStateChanged;
         }
 
-        private bool WaveRunning => waveManager != null && waveManager.State == WaveState.WaveActive;
+        private bool WaveRunning => waveManager != null && WaveRules.Allows(waveManager.State, WaveAction.Boost);
 
         /// <summary>True when <paramref name="building"/> was already boosted in the running wave.</summary>
         public bool WasUsedThisWave(Building building) => building != null && _usedThisWave.Contains(building);

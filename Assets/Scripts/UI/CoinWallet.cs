@@ -17,6 +17,9 @@ namespace ResortEmpire.UI
         /// <summary>Raised with the new balance whenever it changes.</summary>
         public event Action<int> BalanceChanged;
 
+        /// <summary>Raised with the amount of every successful purchase; Resort Value grows with it.</summary>
+        public event Action<int> CoinsSpent;
+
         /// <summary>Current number of coins.</summary>
         public int Balance => balance;
 
@@ -50,6 +53,7 @@ namespace ResortEmpire.UI
         {
             if (amount < 0 || amount > balance) return false;
             SetBalance(balance - amount);
+            if (amount > 0) CoinsSpent?.Invoke(amount);
             return true;
         }
 
