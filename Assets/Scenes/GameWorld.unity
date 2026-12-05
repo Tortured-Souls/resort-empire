@@ -3935,6 +3935,7 @@ GameObject:
   - component: {fileID: 779624770}
   - component: {fileID: 779624771}
   - component: {fileID: 779624772}
+  - component: {fileID: 779624773}
   m_Layer: 0
   m_Name: BuildingSystem
   m_TagString: Untagged
@@ -4012,6 +4013,20 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3772e7b1e3a68584abbb06f518f15f78, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.UI.BuildingUnlockPresenter
+  buildingSystem: {fileID: 779624770}
+--- !u!114 &779624773
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 779624768}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7575c9387f0b71d4b90d16d5a2d1457a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.UI.UpgradeSuggestionPresenter
+  waveManager: {fileID: 1177411212}
   buildingSystem: {fileID: 779624770}
 --- !u!1001 &796398022
 PrefabInstance:

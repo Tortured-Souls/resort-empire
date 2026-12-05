@@ -57,6 +57,9 @@ namespace ResortEmpire.UI
         private Action _unlock;
         private Coroutine _pop;
 
+        /// <summary>True while the panel is on screen; the upgrade suggestion waits for it.</summary>
+        public static bool IsOpen => _instance != null && _instance.gameObject.activeSelf;
+
         /// <summary>
         /// Opens the panel for <paramref name="plot"/>. <paramref name="unlock"/> runs when the
         /// player presses Unlock and returns true when the building was bought, which closes the panel.
