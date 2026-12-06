@@ -62,6 +62,42 @@ namespace ResortEmpire.Tests
         }
 
         [Test]
+        public void GuestsAreArriving_UntilTheLastOneStepsOff()
+        {
+            Assert.IsTrue(WaveNeedsPanel.IsArriving(WaveState.WaveIncoming, arrivalOpen: false, arrived: 0, planned: 12), "Ship sailing in.");
+            Assert.IsTrue(WaveNeedsPanel.IsArriving(WaveState.WaveActive, arrivalOpen: true, arrived: 11, planned: 12));
+            Assert.IsFalse(WaveNeedsPanel.IsArriving(WaveState.WaveActive, arrivalOpen: true, arrived: 12, planned: 12),
+                "Everyone is ashore, even though the arrival timer still runs (SCRUM-203).");
+            Assert.IsFalse(WaveNeedsPanel.IsArriving(WaveState.WaveActive, arrivalOpen: false, arrived: 9, planned: 12), "Arrival closed.");
+        }
+
+        [Test]
+        public void PanelThatFits_KeepsItsSizeAndStaysInTheMiddle()
+        {
+            Assert.AreEqual(1f, WaveNeedsPanel.FitScale(400f, 616f));
+            Assert.AreEqual(0f, WaveNeedsPanel.CenterOffset(400f, 1f, 616f));
+        }
+
+        [Test]
+        public void PanelTallerThanTheColumn_ShrinksToFitBelowTheCounters()
+        {
+            float scale = WaveNeedsPanel.FitScale(660f, 616f);
+            Assert.That(scale, Is.LessThan(1f));
+            Assert.That(660f * scale, Is.EqualTo(616f).Within(0.01f));
+            Assert.AreEqual(0f, WaveNeedsPanel.CenterOffset(660f, scale, 616f));
+        }
+
+        [Test]
+        public void PanelThatCannotFit_StopsShrinkingAndRunsOffTheBottomNotOverTheCounters()
+        {
+            float scale = WaveNeedsPanel.FitScale(1000f, 600f);
+            Assert.AreEqual(WaveNeedsPanel.MinScale, scale);
+            float offset = WaveNeedsPanel.CenterOffset(1000f, scale, 600f);
+            Assert.That(offset, Is.LessThan(0f), "Moved down.");
+            Assert.That(offset + 1000f * scale / 2f, Is.EqualTo(600f / 2f).Within(0.01f), "Top edge at the top of the column.");
+        }
+
+        [Test]
         public void OnlyOceanView_StandsOutAsPremium()
         {
             Assert.IsTrue(WaveNeedsPanel.IsPremium(NeedType.OceanView));

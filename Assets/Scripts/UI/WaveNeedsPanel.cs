@@ -43,6 +43,8 @@ namespace ResortEmpire.UI
         private const float TitleMinSize = 20f;
         private const float RowLabelMinSize = 16f;
         private const float CardScale = 2f; // Same as the toast, so the outlines match.
+        /// <summary>The panel shrinks to fit below the counters, but not smaller than this.</summary>
+        public const float MinScale = 0.8f;
         // How strongly a row card takes on the colour of its state.
         private const float RowTint = 0.22f;
 
@@ -57,6 +59,7 @@ namespace ResortEmpire.UI
         public const string FeedbackPlaceholder = "Guest feedback will appear here";
 
         private readonly List<Row> _rows = new();
+        private RectTransform _rect;
         private TextMeshProUGUI _title;
         private TextMeshProUGUI _guests;
         private LayoutElement _guestsLayout;
@@ -114,12 +117,58 @@ namespace ResortEmpire.UI
             _guests.text = $"GUESTS {arrived}/{planned}";
             _guestsLayout.minWidth = _guests.GetPreferredValues(_guests.text).x + 2f * TagPadding;
 
-            bool arriving = waveManager.State == WaveState.WaveIncoming || waveManager.IsArrivalOpen;
+            bool arriving = IsArriving(waveManager.State, waveManager.IsArrivalOpen, arrived, planned);
             _caption.text = arriving ? "GUESTS ARRIVING" : "ALL GUESTS ARRIVED";
             _bar.SetActive(arriving);
             _barFill.anchorMax = new Vector2(planned > 0 ? Mathf.Clamp01((float)arrived / planned) : 0f, 1f);
 
             foreach (var row in _rows) ShowRow(row);
+            FitIntoColumn();
+        }
+
+        /// <summary>
+        /// Guests are still arriving while the ship sails in and until the last planned guest has
+        /// stepped off. The arrival timer may run a little longer, but nobody is left to come then.
+        /// </summary>
+        public static bool IsArriving(WaveState state, bool arrivalOpen, int arrived, int planned) =>
+            state == WaveState.WaveIncoming || (arrivalOpen && arrived < planned);
+
+        // The layout sets the height after Update; follow it in the same frame, before drawing.
+        private void OnRectTransformDimensionsChange() => FitIntoColumn();
+
+        // The right column is the free space between the counters and the bottom edge; nothing else
+        // is in it during a wave (Start Wave is hidden), so the panel sits in its middle.
+        private void FitIntoColumn()
+        {
+            if (_rect == null || !(_rect.parent is RectTransform column)) return;
+
+            float available = column.rect.height;
+            float height = _rect.rect.height;
+            float scale = FitScale(height, available);
+            _rect.localScale = new Vector3(scale, scale, 1f);
+            _rect.anchoredPosition = new Vector2(0f, CenterOffset(height, scale, available));
+        }
+
+        /// <summary>
+        /// Scale that fits a panel of <paramref name="height"/> into <paramref name="available"/>:
+        /// 1 when it fits, smaller when it would reach the counters, but never below
+        /// <see cref="MinScale"/> so the text stays readable.
+        /// </summary>
+        public static float FitScale(float height, float available)
+        {
+            if (height <= 0f || available <= 0f) return 1f;
+            return Mathf.Clamp(available / height, MinScale, 1f);
+        }
+
+        /// <summary>
+        /// Vertical offset from the middle of the column. Zero while the scaled panel fits; when even
+        /// <see cref="MinScale"/> is not enough, its top stays at the top of the column and it runs
+        /// off the bottom edge instead of covering the counters.
+        /// </summary>
+        public static float CenterOffset(float height, float scale, float available)
+        {
+            float scaled = height * scale;
+            return scaled > available ? (available - scaled) / 2f : 0f;
         }
 
         private void ShowRow(Row row)
@@ -196,6 +245,13 @@ namespace ResortEmpire.UI
 
         private void Build()
         {
+            // Full width of the column, middle of its height; it shrinks towards the screen edge.
+            _rect = (RectTransform)transform;
+            _rect.anchorMin = new Vector2(0f, 0.5f);
+            _rect.anchorMax = new Vector2(1f, 0.5f);
+            _rect.pivot = new Vector2(1f, 0.5f);
+            _rect.sizeDelta = new Vector2(0f, _rect.sizeDelta.y);
+
             if (!TryGetComponent(out Image background)) background = gameObject.AddComponent<Image>();
             SetCard(background, card);
 
