@@ -33,7 +33,7 @@ namespace ResortEmpire.Tests
         private static WaveReport Report(params (NeedType need, float satisfaction)[] results)
         {
             var list = new List<NeedResult>();
-            foreach (var (need, satisfaction) in results) list.Add(new NeedResult(Need.DisplayName(need), satisfaction));
+            foreach (var (need, satisfaction) in results) list.Add(new NeedResult(need, satisfaction, 0f));
             return new WaveReport { NeedResults = list };
         }
 

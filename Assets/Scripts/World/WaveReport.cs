@@ -1,19 +1,28 @@
 using System;
 using System.Collections.Generic;
+using ResortEmpire.NPC;
+using UnityEngine;
 
 namespace ResortEmpire.World
 {
     /// <summary>How well one need was met during a wave, as shown in the report breakdown.</summary>
     public readonly struct NeedResult
     {
-        public NeedResult(string needName, float satisfaction)
+        public NeedResult(NeedType need, float satisfaction, float averageWaitSeconds)
         {
-            NeedName = needName;
+            Need = need;
             Satisfaction = satisfaction;
+            AverageWaitSeconds = averageWaitSeconds;
         }
 
+        public NeedType Need { get; }
+
         /// <summary>Name shown in the UI, e.g. "Food".</summary>
-        public string NeedName { get; }
+        public string NeedName => ResortEmpire.NPC.Need.DisplayName(Need);
+
+        public float AverageWaitSeconds { get; }
+
+        public int WaitSeconds => Mathf.RoundToInt(Mathf.Max(0f, AverageWaitSeconds));
 
         /// <summary>Average satisfaction of the need in the 0–1 range.</summary>
         public float Satisfaction { get; }
