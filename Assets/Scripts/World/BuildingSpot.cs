@@ -11,6 +11,8 @@ namespace ResortEmpire.World
     {
         [SerializeField, Min(0)] private int index;
         [SerializeField] private Vector2 size = new(1.6f, 1.6f);
+        [Tooltip("Where the building stands relative to the spot, in world units. Moves a large building off the art painted around the plot, the plot itself stays.")]
+        [SerializeField] private Vector2 buildingOffset;
 
         private GameObject _building;
 
@@ -22,6 +24,12 @@ namespace ResortEmpire.World
 
         /// <summary>Footprint of the spot in world units.</summary>
         public Vector2 Size => size;
+
+        /// <summary>Footprint as a rectangle in world space. Guests walk around it.</summary>
+        public Rect Footprint => new((Vector2)transform.position - size * 0.5f, size);
+
+        /// <summary>World position the building is placed at: the spot moved by its building offset.</summary>
+        public Vector3 BuildingPosition => transform.position + (Vector3)buildingOffset;
 
         /// <summary>True when a building stands on this spot.</summary>
         public bool IsOccupied => _building != null;
@@ -35,7 +43,7 @@ namespace ResortEmpire.World
             building = null;
             if (prefab == null || IsOccupied) return false;
 
-            building = Instantiate(prefab, transform.position, Quaternion.identity, transform);
+            building = Instantiate(prefab, BuildingPosition, Quaternion.identity, transform);
             _building = building;
             Changed?.Invoke(this);
             return true;
@@ -46,7 +54,9 @@ namespace ResortEmpire.World
         {
             if (!IsOccupied) return;
 
-            Destroy(_building);
+            // Edit mode tests have no frame to end, so Destroy would never run there.
+            if (Application.isPlaying) Destroy(_building);
+            else DestroyImmediate(_building);
             _building = null;
             Changed?.Invoke(this);
         }
@@ -55,6 +65,7 @@ namespace ResortEmpire.World
         {
             Gizmos.color = IsOccupied ? new Color(1f, 0.6f, 0.2f, 0.8f) : new Color(0.3f, 1f, 0.5f, 0.8f);
             Gizmos.DrawWireCube(transform.position, size);
+            if (buildingOffset != Vector2.zero) Gizmos.DrawLine(transform.position, BuildingPosition);
         }
     }
 }

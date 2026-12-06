@@ -19,23 +19,32 @@ namespace ResortEmpire.UI
         [SerializeField] private TMP_Text messageLabel;
         [SerializeField] private Button closeButton;
         [SerializeField] private Button moveWorkerButton;
+        [SerializeField] private Button boostButton;
+        [SerializeField] private Button ignoreButton;
         [SerializeField, Min(0f)] private float displaySeconds = 5f;
         [SerializeField, Min(0.01f)] private float slideSeconds = 0.25f;
 
         private readonly struct Notice
         {
-            public readonly string Title, Message;
-            public readonly Func<bool> StillRelevant, CanMove;
-            public readonly Action Move;
+            public readonly string Title, Message, MoveLabel, BoostLabel;
+            public readonly Func<bool> StillRelevant, CanMove, CanBoost;
+            public readonly Action Move, Boost;
+            public readonly bool Ignorable;
 
             public Notice(string title, string message, Func<bool> stillRelevant = null,
-                Func<bool> canMove = null, Action move = null)
+                Func<bool> canMove = null, Action move = null, string moveLabel = null,
+                Func<bool> canBoost = null, Action boost = null, string boostLabel = null, bool ignorable = false)
             {
                 Title = title;
                 Message = message;
                 StillRelevant = stillRelevant;
                 CanMove = canMove;
                 Move = move;
+                MoveLabel = moveLabel;
+                CanBoost = canBoost;
+                Boost = boost;
+                BoostLabel = boostLabel;
+                Ignorable = ignorable;
             }
         }
 
@@ -47,6 +56,8 @@ namespace ResortEmpire.UI
         private Vector2 _shownPosition;
         private float _visibility; // 0 = hidden above the top edge, 1 = fully shown.
         private Coroutine _routine;
+        private TMP_Text _moveLabel, _boostLabel;
+        private string _defaultMoveText, _defaultBoostText;
 
         private void Awake()
         {
@@ -55,6 +66,13 @@ namespace ResortEmpire.UI
             _shownPosition = _rect.anchoredPosition;
             closeButton.onClick.AddListener(Dismiss);
             moveWorkerButton.onClick.AddListener(MoveWorker);
+            boostButton.onClick.AddListener(UseEnergy);
+            ignoreButton.onClick.AddListener(Dismiss);
+            // The buttons start hidden, so the search has to include inactive objects.
+            _moveLabel = moveWorkerButton.GetComponentInChildren<TMP_Text>(true);
+            _boostLabel = boostButton.GetComponentInChildren<TMP_Text>(true);
+            _defaultMoveText = _moveLabel.text;
+            _defaultBoostText = _boostLabel.text;
             ApplyVisibility();
         }
 
@@ -79,9 +97,10 @@ namespace ResortEmpire.UI
         }
 
         internal void ShowQueueWarning(string title, string message, Func<bool> stillRelevant,
-            Func<bool> canMove, Action move)
+            Func<bool> canMove, Action move, string moveLabel = null,
+            Func<bool> canBoost = null, Action boost = null, string boostLabel = null, bool ignorable = false)
         {
-            var notice = new Notice(title, message, stillRelevant, canMove, move);
+            var notice = new Notice(title, message, stillRelevant, canMove, move, moveLabel, canBoost, boost, boostLabel, ignorable);
             if (_current.StillRelevant != null)
                 _waitingWarnings.Enqueue(notice);
             else
@@ -97,6 +116,11 @@ namespace ResortEmpire.UI
             messageLabel.text = notice.Message;
             moveWorkerButton.interactable = notice.CanMove != null && notice.CanMove();
             moveWorkerButton.gameObject.SetActive(notice.Move != null);
+            _moveLabel.text = notice.MoveLabel ?? _defaultMoveText;
+            boostButton.interactable = notice.CanBoost != null && notice.CanBoost();
+            boostButton.gameObject.SetActive(notice.Boost != null);
+            _boostLabel.text = notice.BoostLabel ?? _defaultBoostText;
+            ignoreButton.gameObject.SetActive(notice.Ignorable);
             LayoutRebuilder.ForceRebuildLayoutImmediate(_rect);
 
             if (_routine != null) StopCoroutine(_routine);
@@ -109,26 +133,32 @@ namespace ResortEmpire.UI
             if (!_current.StillRelevant())
                 Dismiss();
             else
+            {
                 moveWorkerButton.interactable = _current.CanMove();
+                boostButton.interactable = _current.CanBoost != null && _current.CanBoost();
+            }
         }
 
-        private void MoveWorker()
+        private void MoveWorker() => RunAction(_current.CanMove, _current.Move, moveWorkerButton);
+
+        private void UseEnergy() => RunAction(_current.CanBoost, _current.Boost, boostButton);
+
+        private void RunAction(Func<bool> canRun, Action action, Button button)
         {
-            if (_current.Move == null) return;
+            if (action == null) return;
             if (!_current.StillRelevant())
             {
                 Dismiss();
                 return;
             }
-            if (!_current.CanMove())
+            if (!canRun())
             {
-                moveWorkerButton.interactable = false;
+                button.interactable = false;
                 return;
             }
 
-            Action move = _current.Move;
-            Dismiss(); // The move itself may publish another toast.
-            move();
+            Dismiss(); // The action itself may publish another toast.
+            action();
         }
 
         /// <summary>Advances to the next live notice, or slides the toast out if none remain.</summary>
@@ -151,6 +181,7 @@ namespace ResortEmpire.UI
             }
 
             moveWorkerButton.interactable = false;
+            boostButton.interactable = false;
 
             if (_routine != null) StopCoroutine(_routine);
             _routine = StartCoroutine(Hide());

@@ -9,9 +9,9 @@ namespace ResortEmpire.World
     /// Owns the buildings of the resort and their workers: places the starting buildings,
     /// unlocks plots after waves and sells them for coins. There is always one worker fewer than
     /// buildings, each worker stands on a building, and moving one is free and instant in any
-    /// state (build document §4.5). The wave manager reports progress through
-    /// <see cref="CompleteWave"/> and <see cref="SetAwaitingWave"/>; plots can only be bought
-    /// while awaiting the next wave.
+    /// state but WAVE_PAUSED (build document §4.5). The wave manager reports progress through
+    /// <see cref="CompleteWave"/> and <see cref="SetWaveState"/>; what the wave state allows comes
+    /// from <see cref="WaveRules"/>.
     /// </summary>
     public sealed class BuildingSystem : MonoBehaviour
     {
@@ -31,8 +31,15 @@ namespace ResortEmpire.World
 
         private readonly List<Building> _buildings = new();
         private readonly Dictionary<Building, int> _suggestedLevel = new();
+        private readonly Dictionary<Building, float> _slowServiceShownAt = new();
+
+        /// <summary>
+        /// Seconds before the slow service toast of the same building may show again. A queue that
+        /// goes 3, 2, 3 would otherwise repeat it every few seconds; the badge still shows at once (SCRUM-165).
+        /// </summary>
+        public const float SlowServiceToastCooldown = 20f;
         private int _completedWaves;
-        private bool _awaitingWave = true;
+        private WaveState _waveState = WaveState.AwaitingWave;
 
         /// <summary>Raised after a plot was bought and its building placed.</summary>
         public event Action<Building> BuildingPurchased;
@@ -41,13 +48,19 @@ namespace ResortEmpire.World
         public event Action<Building> BuildingUpgraded;
 
         /// <summary>
-        /// Raised in AWAITING_WAVE when the player can newly afford the next level of a building,
-        /// once per building and level. The upgrade suggestion panel listens to it.
+        /// Raised in AWAITING_WAVE or UPGRADE when the player can newly afford the next level of a
+        /// building, once per building and level. The upgrade suggestion panel listens to it.
         /// </summary>
         public event Action<Building> UpgradeAvailable;
 
         /// <summary>Raised with the new worker count.</summary>
         public event Action<int> WorkersChanged;
+
+        /// <summary>
+        /// Raised after the player finished the wave that opens <see cref="BuildingPlot"/> for sale,
+        /// once per plot. Not raised when a saved game is restored.
+        /// </summary>
+        public event Action<BuildingPlot> PlotUnlocked;
 
         /// <summary>All buildings the player owns.</summary>
         public IReadOnlyList<Building> Buildings => _buildings;
@@ -61,12 +74,17 @@ namespace ResortEmpire.World
         /// <summary>Number of the last completed wave, 0 before the first one.</summary>
         public int CompletedWaves => _completedWaves;
 
-        /// <summary>True in AWAITING_WAVE, the only time plots can be bought.</summary>
-        public bool IsAwaitingWave => _awaitingWave;
+        /// <summary>
+        /// True when the wave state allows upgrading buildings and buying plots, see
+        /// <see cref="WaveRules"/>.
+        /// </summary>
+        public bool UpgradesAllowed => Allows(WaveAction.Upgrade);
 
         /// <summary>True when <paramref name="building"/> can be upgraded right now.</summary>
         public bool CanUpgrade(Building building) =>
-            building != null && _awaitingWave && building.CanUpgrade && wallet != null && wallet.CanAfford(building.UpgradePrice);
+            building != null && Allows(WaveAction.Upgrade) && building.CanUpgrade && wallet != null && wallet.CanAfford(building.UpgradePrice);
+
+        private bool Allows(WaveAction action) => WaveRules.Allows(_waveState, action);
 
         private void Awake()
         {
@@ -77,7 +95,13 @@ namespace ResortEmpire.World
         {
             if (wallet != null) wallet.BalanceChanged += OnBalanceChanged;
             if (purchasePanel != null) purchasePanel.BuyClicked += OnBuyClicked;
-            if (workerPanel != null) workerPanel.MoveClicked += OnMoveClicked;
+            if (workerPanel != null)
+            {
+                workerPanel.MoveClicked += OnMoveClicked;
+                workerPanel.UpgradeClicked += OnUpgradeClicked;
+                workerPanel.UpgradeOfferFor = UpgradeOfferFor;
+            }
+
             foreach (var plot in plots) plot.Clicked += OnPlotClicked;
             foreach (var building in _buildings)
             {
@@ -90,7 +114,13 @@ namespace ResortEmpire.World
         {
             if (wallet != null) wallet.BalanceChanged -= OnBalanceChanged;
             if (purchasePanel != null) purchasePanel.BuyClicked -= OnBuyClicked;
-            if (workerPanel != null) workerPanel.MoveClicked -= OnMoveClicked;
+            if (workerPanel != null)
+            {
+                workerPanel.MoveClicked -= OnMoveClicked;
+                workerPanel.UpgradeClicked -= OnUpgradeClicked;
+                workerPanel.UpgradeOfferFor = null;
+            }
+
             foreach (var plot in plots) plot.Clicked -= OnPlotClicked;
             foreach (var building in _buildings)
             {
@@ -115,7 +145,11 @@ namespace ResortEmpire.World
             WorkersChanged?.Invoke(Workers);
         }
 
-        /// <summary>Rebuilds a saved resort: marks waves as completed and places bought plots for free.</summary>
+        /// <summary>
+        /// Rebuilds a saved resort: marks waves as completed and places bought plots for free. Each
+        /// bought building comes with its worker, as when it was bought; <see cref="RestoreWorkers"/>
+        /// then moves the workers to where the player left them.
+        /// </summary>
         /// <param name="completedWaves">Number of the last completed wave.</param>
         /// <param name="boughtPlots">Indices into <see cref="Plots"/> of the plots the player owns.</param>
         public void Restore(int completedWaves, IEnumerable<int> boughtPlots)
@@ -124,11 +158,68 @@ namespace ResortEmpire.World
             foreach (int index in boughtPlots)
             {
                 if (index < 0 || index >= plots.Count) continue;
-                if (plots[index].TryBuild(out var building)) _buildings.Add(building);
+                if (!plots[index].TryBuild(out var building)) continue;
+                AddBuilding(building);
+                building.SetWorker(true);
             }
 
             RefreshPlots();
             WorkersChanged?.Invoke(Workers);
+        }
+
+        /// <summary>
+        /// Debug panel only (SCRUM-140): sets the last completed wave, an earlier one too, unlike
+        /// <see cref="Restore"/>. Buildings on plots that unlock later are pulled down together with
+        /// their workers, so the resort looks as it could at that wave. Coins and energy stay.
+        /// </summary>
+        /// <param name="completedWaves">Number of the last completed wave.</param>
+        /// <param name="resetLevels">Also take every remaining building back to level 1.</param>
+        public void DebugSetCompletedWaves(int completedWaves, bool resetLevels = false)
+        {
+            _completedWaves = Mathf.Max(0, completedWaves);
+            if (purchasePanel != null) purchasePanel.Hide();
+            if (workerPanel != null) workerPanel.Hide();
+
+            foreach (var plot in plots)
+            {
+                if (plot.State != PlotState.Unlocked || plot.UnlockAfterWave <= _completedWaves) continue;
+                if (plot.Spot.IsOccupied && plot.Spot.Building.TryGetComponent(out Building building))
+                    RemoveBuilding(building);
+                plot.Demolish();
+            }
+
+            // One worker fewer than buildings: the extra ones leave the most recently built buildings.
+            int extraWorkers = -Workers;
+            foreach (var building in _buildings)
+            {
+                if (building.HasWorker) extraWorkers++;
+            }
+
+            for (int i = _buildings.Count - 1; i >= 0 && extraWorkers > 0; i--)
+            {
+                if (!_buildings[i].HasWorker) continue;
+                _buildings[i].SetWorker(false);
+                extraWorkers--;
+            }
+
+            if (resetLevels)
+            {
+                foreach (var building in _buildings) building.DebugResetLevel();
+                _suggestedLevel.Clear();
+            }
+
+            RefreshPlots();
+            WorkersChanged?.Invoke(Workers);
+        }
+
+        /// <summary>Puts the workers back into the saved buildings; every other building is left without one.</summary>
+        /// <param name="staffed">Buildings that had a worker when the game was saved.</param>
+        public void RestoreWorkers(ICollection<Building> staffed)
+        {
+            foreach (var building in _buildings) building.SetWorker(staffed.Contains(building));
+
+            WorkersChanged?.Invoke(Workers);
+            if (workerPanel != null) workerPanel.Refresh();
         }
 
         /// <summary>Called by the wave manager when <paramref name="wave"/> (1-based) is finished.</summary>
@@ -136,22 +227,27 @@ namespace ResortEmpire.World
         {
             if (wave <= _completedWaves) return;
 
+            int previousWaves = _completedWaves;
             _completedWaves = wave;
             RefreshPlots();
+            foreach (var plot in plots)
+            {
+                if (plot.UnlockAfterWave > previousWaves && plot.UnlockAfterWave <= wave && plot.IsForSale) PlotUnlocked?.Invoke(plot);
+            }
         }
 
-        /// <summary>Called by the wave manager when entering or leaving AWAITING_WAVE.</summary>
-        public void SetAwaitingWave(bool awaiting)
+        /// <summary>Called by the wave manager on every change of the wave state.</summary>
+        public void SetWaveState(WaveState state)
         {
-            _awaitingWave = awaiting;
-            if (!awaiting && purchasePanel != null) purchasePanel.Hide();
-            if (awaiting) SuggestUpgrades();
+            _waveState = state;
+            if (!Allows(WaveAction.BuyPlot) && purchasePanel != null) purchasePanel.Hide();
+            if (Allows(WaveAction.Upgrade)) SuggestUpgrades();
         }
 
         /// <summary>Buys <paramref name="plot"/>: pays, places the building and staffs it with a new worker.</summary>
         public bool TryPurchase(BuildingPlot plot)
         {
-            if (plot == null || !_awaitingWave || plot.State != PlotState.Available) return false;
+            if (plot == null || !Allows(WaveAction.BuyPlot) || plot.State != PlotState.Available) return false;
             if (wallet == null || !wallet.CanAfford(plot.Price)) return false;
             if (!plot.TryBuild(out var building)) return false;
 
@@ -168,13 +264,13 @@ namespace ResortEmpire.World
 
         /// <summary>
         /// Moves the worker of <paramref name="from"/> to <paramref name="to"/>: free, instant and
-        /// allowed during a wave too (WR5). Each building has one worker slot, so
+        /// allowed during a wave too (WR5), except in WAVE_PAUSED. Each building has one worker slot, so
         /// <paramref name="to"/> must be without a worker. Guests already seated in both buildings
         /// change speed right away.
         /// </summary>
         public bool TryMoveWorker(Building from, Building to)
         {
-            if (from == to || !_buildings.Contains(from) || !_buildings.Contains(to)) return false;
+            if (from == to || !Allows(WaveAction.MoveWorker) || !_buildings.Contains(from) || !_buildings.Contains(to)) return false;
             if (!from.HasWorker || to.HasWorker) return false;
 
             to.SetWorker(true);
@@ -190,6 +286,15 @@ namespace ResortEmpire.World
             Subscribe(building);
         }
 
+        private void RemoveBuilding(Building building)
+        {
+            building.Clicked -= OnBuildingClicked;
+            building.QueueWarningStarted -= OnQueueWarningStarted;
+            _buildings.Remove(building);
+            _suggestedLevel.Remove(building);
+            _slowServiceShownAt.Remove(building);
+        }
+
         private void Subscribe(Building building)
         {
             building.Clicked += OnBuildingClicked;
@@ -198,6 +303,8 @@ namespace ResortEmpire.World
 
         private void OnQueueWarningStarted(Building building)
         {
+            if (!SlowServiceToastDue(building, Time.time)) return;
+
             int episode = building.QueueEpisode;
             Notifications.ShowQueueWarning($"{building.DisplayName}: slow service",
                 $"At least {Building.QueueWarningThreshold} guests are waiting.",
@@ -207,7 +314,17 @@ namespace ResortEmpire.World
                 () => MoveRandomWorkerTo(building));
         }
 
-        private bool HasWorkerToMove()
+        // True when the slow service toast of building may show now; remembers the time if so.
+        private bool SlowServiceToastDue(Building building, float now)
+        {
+            if (_slowServiceShownAt.TryGetValue(building, out float shownAt) && now - shownAt < SlowServiceToastCooldown)
+                return false;
+
+            _slowServiceShownAt[building] = now;
+            return true;
+        }
+
+        internal bool HasWorkerToMove()
         {
             foreach (var building in _buildings)
                 if (CanDonateWorker(building)) return true;
@@ -217,10 +334,8 @@ namespace ResortEmpire.World
         private static bool CanDonateWorker(Building building) =>
             building != null && building.isActiveAndEnabled && building.HasWorker;
 
-        private void MoveRandomWorkerTo(Building target)
+        internal void MoveRandomWorkerTo(Building target)
         {
-            if (!target.NeedsQueueWarning) return;
-
             // Reservoir sampling gives each currently staffed building the same chance, without a list.
             Building donor = null;
             int count = 0;
@@ -232,18 +347,15 @@ namespace ResortEmpire.World
             if (donor != null && TryMoveWorker(donor, target) && workerPanel != null) workerPanel.Refresh();
         }
 
-        /// <summary>Upgrades <paramref name="building"/> by one level and pays for it. Only in AWAITING_WAVE.</summary>
+        /// <summary>Upgrades <paramref name="building"/> by one level and pays for it. Only in AWAITING_WAVE or UPGRADE.</summary>
         public bool TryUpgrade(Building building)
         {
             if (!CanUpgrade(building) || !_buildings.Contains(building)) return false;
 
             int price = building.UpgradePrice;
-            if (!wallet.TrySpendCoins(price)) return false;
-            if (!building.TryUpgrade())
-            {
-                wallet.AddCoins(price);
-                return false;
-            }
+            // Paid only after the upgrade succeeded, so a failed one is never counted as spent.
+            if (!wallet.CanAfford(price) || !building.TryUpgrade()) return false;
+            wallet.TrySpendCoins(price);
 
             BuildingUpgraded?.Invoke(building);
             Notifications.Show(building.DisplayName, $"Upgraded to level {building.Level}!");
@@ -253,7 +365,7 @@ namespace ResortEmpire.World
         // Suggests every upgrade the player can afford, each level only once.
         private void SuggestUpgrades()
         {
-            if (!_awaitingWave) return;
+            if (!Allows(WaveAction.Upgrade)) return;
 
             foreach (var building in _buildings)
             {
@@ -269,14 +381,17 @@ namespace ResortEmpire.World
 
         private void OnPlotClicked(BuildingPlot plot)
         {
-            if (!_awaitingWave || !plot.IsForSale || purchasePanel == null) return;
+            if (!Allows(WaveAction.BuyPlot) || !plot.IsForSale || purchasePanel == null) return;
             if (workerPanel != null) workerPanel.Hide();
             purchasePanel.Show(plot);
         }
 
-        private void OnBuildingClicked(Building building)
+        private void OnBuildingClicked(Building building) => ShowWorkerPanel(building);
+
+        /// <summary>Opens Worker Allocation for <paramref name="building"/>, e.g. from the wave needs panel.</summary>
+        public void ShowWorkerPanel(Building building)
         {
-            if (workerPanel == null) return;
+            if (workerPanel == null || building == null) return;
             if (purchasePanel != null) purchasePanel.Hide();
             workerPanel.Show(building, _buildings);
         }
@@ -289,6 +404,22 @@ namespace ResortEmpire.World
         private void OnMoveClicked(Building from, Building to)
         {
             if (TryMoveWorker(from, to)) workerPanel.Hide();
+        }
+
+        // Upgrade button of the building panel: hidden while upgrades are not allowed (during a
+        // wave), disabled without enough coins or at max level (SCRUM-166).
+        private WorkerAllocationPanel.UpgradeOffer UpgradeOfferFor(Building building)
+        {
+            if (building == null || !UpgradesAllowed) return WorkerAllocationPanel.UpgradeOffer.Hidden;
+            if (!building.CanUpgrade) return WorkerAllocationPanel.UpgradeOffer.MaxLevel;
+            return CanUpgrade(building)
+                ? WorkerAllocationPanel.UpgradeOffer.Available
+                : WorkerAllocationPanel.UpgradeOffer.NotAffordable;
+        }
+
+        private void OnUpgradeClicked(Building building)
+        {
+            if (TryUpgrade(building) && workerPanel != null) workerPanel.Refresh();
         }
 
         private void OnBalanceChanged(int balance)

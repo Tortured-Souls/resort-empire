@@ -1,26 +1,18 @@
-using ResortEmpire.Audio;
 using ResortEmpire.Save;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.UI;
 
 namespace ResortEmpire.UI
 {
-    /// <summary>Binds the settings screen's volume sliders to <see cref="VolumeSettings"/>.</summary>
+    /// <summary>Settings screen: deleting the saved game and returning to the main menu. The volume sliders use <see cref="VolumeSliders"/>.</summary>
     public sealed class SettingsController : MonoBehaviour
     {
-        [SerializeField] private Slider soundVolumeSlider;
-        [SerializeField] private Slider musicVolumeSlider;
-        [SerializeField] private string mainMenuScene = "MainMenu";
+        [SerializeField] private string mainMenuScene = SceneNames.MainMenu;
         [SerializeField] private GameObject purgeConfirmDialog;
 
         private void Awake()
         {
             purgeConfirmDialog.SetActive(false);
-            soundVolumeSlider.SetValueWithoutNotify(VolumeSettings.SoundVolume);
-            musicVolumeSlider.SetValueWithoutNotify(VolumeSettings.MusicVolume);
-            soundVolumeSlider.onValueChanged.AddListener(value => VolumeSettings.SoundVolume = value);
-            musicVolumeSlider.onValueChanged.AddListener(value => VolumeSettings.MusicVolume = value);
         }
 
         /// <summary>Opens the dialog that asks the player to confirm deleting the saved game.</summary>

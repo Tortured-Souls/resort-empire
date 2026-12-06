@@ -218,10 +218,12 @@ MonoBehaviour:
   queueStep: {x: -0.3, y: -0.2}
   seatSpacing: 0.35
   pivots:
-  - {fileID: 1034391587227978818}
-  - {fileID: 3117416785193206138}
-  - {fileID: 5176893289176604500}
-  standingOnly: 1
+  - point: {fileID: 1034391587227978818}
+    standing: 1
+  - point: {fileID: 3117416785193206138}
+    standing: 1
+  - point: {fileID: 5176893289176604500}
+    standing: 1
 --- !u!1 &7564664205374792429
 GameObject:
   m_ObjectHideFlags: 0
