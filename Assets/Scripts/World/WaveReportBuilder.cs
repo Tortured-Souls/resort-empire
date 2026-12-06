@@ -38,15 +38,17 @@ namespace ResortEmpire.World
             foreach (NeedType type in Enum.GetValues(typeof(NeedType)))
             {
                 float weightedSum = 0f;
+                float weightedWait = 0f;
                 float weightTotal = 0f;
                 foreach (var need in needs)
                 {
                     if (need == null || need.Type != type || need.Weight <= 0f) continue;
                     weightedSum += WaveSatisfaction.UnitContribution(need.WaitingSeconds, settings) * need.Weight;
+                    weightedWait += need.WaitingSeconds * need.Weight;
                     weightTotal += need.Weight;
                 }
 
-                if (weightTotal > 0f) results.Add(new NeedResult(Need.DisplayName(type), weightedSum / weightTotal));
+                if (weightTotal > 0f) results.Add(new NeedResult(type, weightedSum / weightTotal, weightedWait / weightTotal));
             }
 
             return results;

@@ -70,6 +70,20 @@ namespace ResortEmpire.Tests
         }
 
         [Test]
+        public void Create_AveragesTheWaitingTimePerNeed()
+        {
+            var needs = new[] { Waited(NeedType.Food, 10f), Waited(NeedType.Food, 30f), new Need(NeedType.Rooms) };
+
+            var report = WaveReportBuilder.Create(Wave, 2, 2, needs, Settings);
+
+            var food = report.NeedResults.Single(result => result.Need == NeedType.Food);
+            var rooms = report.NeedResults.Single(result => result.Need == NeedType.Rooms);
+            Assert.AreEqual(20f, food.AverageWaitSeconds, Tolerance);
+            Assert.AreEqual(20, food.WaitSeconds);
+            Assert.AreEqual(0, rooms.WaitSeconds);
+        }
+
+        [Test]
         public void Create_WithoutNeeds_HasNoBreakdown()
         {
             var report = WaveReportBuilder.Create(Wave, 0, 0, Array.Empty<Need>(), Settings);
