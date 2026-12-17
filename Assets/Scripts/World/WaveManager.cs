@@ -32,7 +32,6 @@ namespace ResortEmpire.World
         private readonly List<CasualTourist> _guests = new();
         private readonly List<Building> _buildings = new();
         private readonly HashSet<NeedType> _servedNeeds = new();
-        private readonly List<NeedType> _guestNeeds = new();
         private readonly int[] _needUnits = new int[WaveForecast.NeedCount];
         private readonly List<Need> _waveNeeds = new();
         private WaveState _state = WaveState.AwaitingWave;
@@ -47,6 +46,8 @@ namespace ResortEmpire.World
         private bool _arrivalOpen;
         private readonly System.Random _random = new();
         private List<float> _disembarkTimes = new();
+        private IReadOnlyList<NeedType[]> _guestNeeds = Array.Empty<NeedType[]>();
+        private int _needSeed;
         private NeedQueueMonitor _queues;
 
         /// <summary>Raised with the previous and the new state.</summary>
@@ -189,7 +190,8 @@ namespace ResortEmpire.World
                 wave = _wave,
                 state = _state == WaveState.WavePaused ? WaveState.WaveActive : _state,
                 arrivalElapsed = _arrivalElapsed,
-                arrivalOpen = _arrivalOpen
+                arrivalOpen = _arrivalOpen,
+                needSeed = _needSeed
             };
             if (!snapshot.HasWave || _world == null) return snapshot;
 
@@ -237,6 +239,7 @@ namespace ResortEmpire.World
             RemoveGuests();
             CollectServices();
             _wave = snapshot.wave;
+            _needSeed = snapshot.needSeed;
             // The save does not keep the guest count of the wave; without it no more guests
             // would step off the ship when the game was closed during the arrival (SCRUM-198).
             PlanWave();
@@ -287,6 +290,7 @@ namespace ResortEmpire.World
             CollectServices();
             Queues.Reset();
             _wave++;
+            _needSeed = _random.Next();
             PlanWave();
             _arrivalElapsed = 0f;
             _disembarkTimes = DisembarkSchedule.Create(_waveGuests, waveTimer, _random);
@@ -436,7 +440,7 @@ namespace ResortEmpire.World
         private void SpawnGuest()
         {
             var guest = Instantiate(guestPrefab, _ship.SpawnPoint.position, Quaternion.identity, guestContainer);
-            guest.Needs.SetNeeds(NeedsOfGuest(_guests.Count));
+            guest.Needs.SetNeeds(_guestNeeds[_guests.Count]);
             guest.BeginVisit(_ship, _buildings);
             _guests.Add(guest);
         }
@@ -459,21 +463,7 @@ namespace ResortEmpire.World
             var forecast = WaveForecast.For(_wave, _servedNeeds, demandGrowthPerWave);
             _waveGuests = forecast.Guests;
             for (int need = 0; need < _needUnits.Length; need++) _needUnits[need] = forecast.Units[need];
-        }
-
-        // Deals the need units out to the guests in turn. Unit u goes to guest u % _waveGuests, so no
-        // guest gets the same need twice.
-        private NeedType[] NeedsOfGuest(int guest)
-        {
-            _guestNeeds.Clear();
-            int firstUnit = 0;
-            for (int need = 0; need < _needUnits.Length; need++)
-            {
-                if ((guest - firstUnit % _waveGuests + _waveGuests) % _waveGuests < _needUnits[need]) _guestNeeds.Add((NeedType)need);
-                firstUnit += _needUnits[need];
-            }
-
-            return _guestNeeds.ToArray();
+            _guestNeeds = GuestNeedPlan.Create(_waveGuests, _needUnits, _needSeed);
         }
 
         private bool AllGuestsServed()

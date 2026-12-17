@@ -52,7 +52,7 @@ namespace ResortEmpire.Tests
         public void RunningWave_IsReadBackWithGuestsAndQueues()
         {
             var saved = new SaveData { version = SaveData.CurrentVersion };
-            saved.wave = new WaveSnapshot { wave = 4, state = WaveState.WaveActive, arrivalElapsed = 37.5f, arrivalOpen = true };
+            saved.wave = new WaveSnapshot { wave = 4, state = WaveState.WaveActive, arrivalElapsed = 37.5f, arrivalOpen = true, needSeed = 1234 };
             saved.wave.guests.Add(new GuestSnapshot
             {
                 position = new Vector2(1.5f, -2f),
@@ -72,6 +72,7 @@ namespace ResortEmpire.Tests
             Assert.AreEqual(WaveState.WaveActive, loaded.wave.state);
             Assert.AreEqual(37.5f, loaded.wave.arrivalElapsed);
             Assert.IsTrue(loaded.wave.arrivalOpen);
+            Assert.AreEqual(1234, loaded.wave.needSeed);
 
             var guest = loaded.wave.guests[0];
             Assert.AreEqual(new Vector2(1.5f, -2f), guest.position);
