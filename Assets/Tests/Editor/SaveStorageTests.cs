@@ -28,7 +28,7 @@ namespace ResortEmpire.Tests
         [Test]
         public void WrittenSave_IsReadBackUnchanged()
         {
-            var saved = new SaveData { coins = 2500, gems = 7, energy = 3, completedWaves = 6 };
+            var saved = new SaveData { coins = 2500, gems = 7, energy = 3, completedWaves = 6, reputation = 45 };
             saved.boughtPlots.Add(1);
             saved.buildings.Add(new SavedBuilding(5, 2, true, 4.5f, 0.5f));
 
@@ -40,6 +40,7 @@ namespace ResortEmpire.Tests
             Assert.AreEqual(7, loaded.gems);
             Assert.AreEqual(3, loaded.energy);
             Assert.AreEqual(6, loaded.completedWaves);
+            Assert.AreEqual(45, loaded.reputation);
             CollectionAssert.AreEqual(new[] { 1 }, loaded.boughtPlots);
             Assert.AreEqual(5, loaded.buildings[0].spotIndex);
             Assert.AreEqual(2, loaded.buildings[0].level);
@@ -105,6 +106,7 @@ namespace ResortEmpire.Tests
 
             Assert.IsTrue(SaveStorage.TryRead(_path, out var loaded));
             Assert.AreEqual(300, loaded.coins);
+            Assert.AreEqual(0, loaded.reputation);
             Assert.IsFalse(loaded.HasWorkerLayout);
             Assert.IsFalse(loaded.wave.HasWave);
             Assert.IsFalse(loaded.buildings[0].hasWorker);

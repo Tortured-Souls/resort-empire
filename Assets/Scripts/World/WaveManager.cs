@@ -40,6 +40,7 @@ namespace ResortEmpire.World
         private CruiseShip _ship;
         private CoinWallet _coinWallet;
         private EnergyWallet _energyWallet;
+        private Reputation _reputation;
         private WaveReport _report;
         private int _wave;
         private int _waveGuests;
@@ -86,7 +87,7 @@ namespace ResortEmpire.World
 
         /// <summary>
         /// Result of the last resolved wave: guests served, satisfaction, the breakdown per need
-        /// and the coins and Energy paid out on <see cref="ClaimRewards"/>. Null before the first
+        /// and the coins, Energy and reputation paid out on <see cref="ClaimRewards"/>. Null before the first
         /// wave is resolved.
         /// </summary>
         public WaveReport Report => _report;
@@ -295,7 +296,7 @@ namespace ResortEmpire.World
         }
 
         /// <summary>
-        /// Player action from WAVE_COMPLETE (<c>Claim Rewards</c>): pays out the coins and Energy of
+        /// Player action from WAVE_COMPLETE (<c>Claim Rewards</c>): pays out the coins, Energy and reputation of
         /// <see cref="Report"/>, the guests of the wave leave, the wave ends and the upgrade
         /// suggestion follows. Returns false in any other state.
         /// </summary>
@@ -535,6 +536,7 @@ namespace ResortEmpire.World
             var report = WaveReportBuilder.Create(_wave, guestsServed, guestsTotal, _waveNeeds, satisfaction);
             report.CoinsEarned = CoinWallet.RewardForWave(_waveNeeds.Count, report.Stars, report.IsPerfect);
             report.EnergyEarned = EnergyWallet.RewardForStars(report.Stars);
+            report.ReputationEarned = Reputation.RewardForStars(report.Stars);
             report.ResortValueGained = ResortValue.BonusForWave(report.IsPerfect);
             return report;
         }
@@ -547,6 +549,7 @@ namespace ResortEmpire.World
             // looked up when first needed.
             if (_coinWallet == null) _coinWallet = FindAnyObjectByType<CoinWallet>();
             if (_energyWallet == null) _energyWallet = FindAnyObjectByType<EnergyWallet>();
+            if (_reputation == null) _reputation = FindAnyObjectByType<Reputation>();
 
             if (_coinWallet != null)
             {
@@ -560,6 +563,9 @@ namespace ResortEmpire.World
 
             if (_energyWallet != null) _energyWallet.AddEnergy(report.EnergyEarned);
             else Debug.LogWarning($"No {nameof(EnergyWallet)} in the scene, {report.EnergyEarned} Energy of wave {report.Wave} is lost.", this);
+
+            if (_reputation != null) _reputation.Add(report.ReputationEarned);
+            else Debug.LogWarning($"No {nameof(Reputation)} in the scene, {report.ReputationEarned} reputation of wave {report.Wave} is lost.", this);
         }
 
         private void RemoveGuests()

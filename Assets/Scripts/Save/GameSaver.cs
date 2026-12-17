@@ -20,6 +20,7 @@ namespace ResortEmpire.Save
         private CoinWallet _coinWallet;
         private GemWallet _gemWallet;
         private EnergyWallet _energyWallet;
+        private Reputation _reputation;
         private string _path;
         private float _secondsSinceSave;
         private bool _loaded;
@@ -34,6 +35,7 @@ namespace ResortEmpire.Save
             _coinWallet = FindAnyObjectByType<CoinWallet>();
             _gemWallet = FindAnyObjectByType<GemWallet>();
             _energyWallet = FindAnyObjectByType<EnergyWallet>();
+            _reputation = FindAnyObjectByType<Reputation>();
             // Created right away, so coins spent before the first save already raise it.
             ResortValue.Of(_coinWallet);
 
@@ -79,6 +81,7 @@ namespace ResortEmpire.Save
             if (_coinWallet != null) _coinWallet.SetBalance(data.coins);
             if (_gemWallet != null) _gemWallet.SetBalance(data.gems);
             if (_energyWallet != null) _energyWallet.SetBalance(data.energy);
+            if (_reputation != null) _reputation.SetValue(data.reputation);
 
             buildingSystem.Restore(data.completedWaves, data.boughtPlots);
 
@@ -141,7 +144,8 @@ namespace ResortEmpire.Save
                 coins = _coinWallet != null ? _coinWallet.Balance : 0,
                 gems = _gemWallet != null ? _gemWallet.Balance : 0,
                 energy = _energyWallet != null ? _energyWallet.Balance : 0,
-                completedWaves = buildingSystem.CompletedWaves
+                completedWaves = buildingSystem.CompletedWaves,
+                reputation = _reputation != null ? _reputation.Value : 0
             };
 
             var resortValue = ResortValue.Of(_coinWallet);

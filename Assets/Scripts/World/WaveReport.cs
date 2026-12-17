@@ -59,6 +59,9 @@ namespace ResortEmpire.World
         /// <summary>Energy the player gets after claiming.</summary>
         public int EnergyEarned { get; set; }
 
+        /// <summary>Reputation the resort gets after claiming.</summary>
+        public int ReputationEarned { get; set; }
+
         /// <summary>How much the resort value grew.</summary>
         public int ResortValueGained { get; set; }
 

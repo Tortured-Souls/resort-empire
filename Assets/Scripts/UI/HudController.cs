@@ -45,6 +45,7 @@ namespace ResortEmpire.UI
         private ResortValue resortValue;
         private GemWallet gemWallet;
         private EnergyWallet energyWallet;
+        private Reputation reputation;
         private TextMeshProUGUI statusText;
 
         // Counter layout, in canvas units. The icon overlaps the left end of the pill.
@@ -81,6 +82,9 @@ namespace ResortEmpire.UI
 
         private void Awake()
         {
+            if (!TryGetComponent(out reputation))
+                reputation = gameObject.AddComponent<Reputation>();
+
             if (coinsSlot != null)
             {
                 coinCounter = CreateCounter(coinsSlot, "CoinCounter", "CoinIcon", coinIcon);
@@ -377,6 +381,9 @@ namespace ResortEmpire.UI
 
         /// <summary>The wallet used by gameplay systems to award or spend Energy.</summary>
         public EnergyWallet EnergyWallet => energyWallet;
+
+        /// <summary>Reputation of the resort, raised by every finished wave.</summary>
+        public Reputation Reputation => reputation;
 
         /// <summary>Reputation widget slot (SCRUM-81).</summary>
         public RectTransform ReputationSlot => reputationSlot;
