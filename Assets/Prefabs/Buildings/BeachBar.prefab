@@ -202,9 +202,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 4253644280770679235}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 792263828828ae74eb3621e3f7863b1c, type: 3}
+  m_Script: {fileID: 11500000, guid: 6eee1d67406e5ce45b6f839439c21996, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.BeachBar
+  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.Building
   displayName: Beach Bar
   entrance: {fileID: 593847313700995538}
   capacity: 2

@@ -10,7 +10,7 @@ namespace ResortEmpire.EditorTools
     /// Building inspector with visitor pivot tools: adds pivots as child transforms, compares them with
     /// the capacity of every level and draws a draggable handle with a preview of the guest on each pivot.
     /// </summary>
-    [CustomEditor(typeof(Building), true), CanEditMultipleObjects]
+    [CustomEditor(typeof(Building)), CanEditMultipleObjects]
     public sealed class BuildingEditor : UnityEditor.Editor
     {
         private const string AddPivotUndo = "Add Visitor Pivot";

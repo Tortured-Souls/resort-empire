@@ -109,9 +109,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 503887160487196609}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b9a35ce56a7c00343a79c7a76774ac0e, type: 3}
+  m_Script: {fileID: 11500000, guid: 6eee1d67406e5ce45b6f839439c21996, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.Pool
+  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.Building
   displayName: Pool
   entrance: {fileID: 6309101397224937884}
   capacity: 4
