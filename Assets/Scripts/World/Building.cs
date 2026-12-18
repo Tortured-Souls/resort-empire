@@ -22,6 +22,8 @@ namespace ResortEmpire.World
 
         internal const int QueueWarningThreshold = 3;
 
+        private static readonly Vector3 ManagerOffsetFromWorker = new(0.4f, 0.05f, 0f);
+
         /// <summary>Where a visitor shows while using the building, sitting or standing.</summary>
         [Serializable]
         public struct VisitorPivot
@@ -71,6 +73,7 @@ namespace ResortEmpire.World
         private readonly List<GameObject> _queue = new();
         private int _visitorCount;
         private bool _hasWorker;
+        private Manager _manager;
         private SlowServiceIndicator _indicator;
         private QueueOverflowLabel _overflowLabel;
 
@@ -140,10 +143,16 @@ namespace ResortEmpire.World
         public void SetBoostPaused(bool paused) => _boostPaused = paused;
 
         /// <summary>
-        /// Seconds to serve one guest at the current <see cref="Utilization"/> and boost.
+        /// Seconds to serve one guest at the current <see cref="Utilization"/>, manager and boost.
         /// Read every frame so changes also affect guests already seated.
         /// </summary>
-        public float ServiceDuration => Mathf.Max(0.01f, serviceTime * _boostServiceMultiplier / Utilization);
+        public float ServiceDuration => Mathf.Max(0.01f, serviceTime * _boostServiceMultiplier / (Utilization * ManagerMultiplier));
+
+        /// <summary>The manager running this building, or null.</summary>
+        public Manager Manager => _manager;
+
+        /// <summary>manager_multiplier: how many times faster the manager makes the service, 1 without one.</summary>
+        public float ManagerMultiplier => _manager != null ? _manager.ServiceMultiplier : 1f;
 
         /// <summary>True while a worker works here; see <see cref="WorkerSlots"/>.</summary>
         public bool HasWorker => _hasWorker;
@@ -325,6 +334,23 @@ namespace ResortEmpire.World
             _hasWorker = hasWorker;
             ApplyWorkerFigure();
             RefreshQueueWarning();
+        }
+
+        /// <summary>
+        /// Puts <paramref name="manager"/> in charge of this building and next to its worker. Hiring and
+        /// paying is up to the caller.
+        /// </summary>
+        /// <param name="manager">Manager in the scene who runs buildings of <see cref="ServedNeed"/>.</param>
+        /// <returns>False when the manager belongs to another building or this one already has a manager.</returns>
+        public bool TryAssignManager(Manager manager)
+        {
+            if (manager == null || _manager != null || manager.ManagedNeed != servedNeed) return false;
+
+            _manager = manager;
+            Vector3 workerPosition = workerFigure != null ? workerFigure.transform.position : EntrancePosition;
+            manager.transform.SetParent(transform);
+            manager.transform.position = workerPosition + ManagerOffsetFromWorker;
+            return true;
         }
 
         private void ApplyWorkerFigure()
