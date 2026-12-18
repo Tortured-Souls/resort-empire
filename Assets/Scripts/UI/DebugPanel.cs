@@ -107,7 +107,7 @@ namespace ResortEmpire.UI
             if (GUILayout.Button("+", GUILayout.Width(32f))) _targetWave++;
             if (GUILayout.Button("Go to wave")) _waves.DebugGoToWave(_targetWave, _resetLevels);
             GUILayout.EndHorizontal();
-            _resetLevels = GUILayout.Toggle(_resetLevels, "Reset buildings to level 1");
+            _resetLevels = GUILayout.Toggle(_resetLevels, "Reset buildings to level 1, no managers");
             GUI.enabled = true;
 
             Section("Speed");

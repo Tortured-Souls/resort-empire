@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using ResortEmpire.NPC;
 using ResortEmpire.World;
 using TMPro;
 using UnityEngine;
@@ -14,7 +16,9 @@ namespace ResortEmpire.UI
     /// so a move always goes from a staffed building to the empty one; the player picks which
     /// building to leave empty. One tap moves, without confirmation, and raises
     /// <see cref="MoveClicked"/>. The upgrade button shows the price of the next level and
-    /// raises <see cref="UpgradeClicked"/> (FPP-21).
+    /// raises <see cref="UpgradeClicked"/> (FPP-21). Under it, between waves, the hire button offers
+    /// the manager of the building for coins and raises <see cref="HireManagerClicked"/>; once hired
+    /// the disabled button only says so (SCRUM-111).
     /// </summary>
     [RequireComponent(typeof(UISheet))]
     public sealed class WorkerAllocationPanel : MonoBehaviour
@@ -33,6 +37,22 @@ namespace ResortEmpire.UI
 
             /// <summary>The building is at <see cref="Building.MaxLevel"/>; the button is disabled.</summary>
             MaxLevel
+        }
+
+        /// <summary>What the hire button offers for the manager of a building right now.</summary>
+        public enum ManagerOffer
+        {
+            /// <summary>No button: during a wave or when the building has no manager to hire.</summary>
+            Hidden,
+
+            /// <summary>The player can pay for the manager.</summary>
+            Available,
+
+            /// <summary>The manager costs more coins than the player has; the button is disabled.</summary>
+            NotAffordable,
+
+            /// <summary>The building already has its manager; the disabled button says so.</summary>
+            Hired
         }
 
         [SerializeField] private UITag status;
@@ -54,9 +74,12 @@ namespace ResortEmpire.UI
         private Building _target;
         private Button _upgradeButton;
         private TMP_Text _upgradeLabel;
+        private Button _hireButton;
+        private TMP_Text _hireLabel;
         private string _shownSeats;
         private UpgradeOffer _shownOffer;
         private int _shownLevel;
+        private ManagerOffer _shownManagerOffer;
 
         /// <summary>Raised with the building that loses its worker and the one that gets it.</summary>
         public event Action<Building, Building> MoveClicked;
@@ -69,6 +92,18 @@ namespace ResortEmpire.UI
         /// state. Without it the button stays hidden.
         /// </summary>
         public Func<Building, UpgradeOffer> UpgradeOfferFor { get; set; }
+
+        /// <summary>Raised with the shown building when the player taps an enabled hire button.</summary>
+        public event Action<Building> HireManagerClicked;
+
+        /// <summary>
+        /// Decides the hire button of a building; set by the owner of the managers, the coins and the
+        /// wave state. Without it the button stays hidden.
+        /// </summary>
+        public Func<Building, ManagerOffer> ManagerOfferFor { get; set; }
+
+        /// <summary>The manager the hire button is about: the hired one or the one for hire. Null hides the button.</summary>
+        public Func<Building, Manager> ManagerOf { get; set; }
 
         public bool IsOpen => Sheet.IsOpen;
 
@@ -99,6 +134,7 @@ namespace ResortEmpire.UI
             if (_target == null || !IsOpen) return;
             ShowSeats();
             ShowUpgrade();
+            ShowHire();
         }
 
         private void Fill()
@@ -113,6 +149,8 @@ namespace ResortEmpire.UI
             ShowSeats();
             _shownLevel = 0;
             ShowUpgrade();
+            _shownManagerOffer = ManagerOffer.Hidden;
+            ShowHire(force: true);
             workers.SetValue($"{(staffed ? 1 : 0)}/{Building.WorkerSlots}");
             section.text = staffed ? "Send the worker to" : "Take a worker from";
 
@@ -190,40 +228,95 @@ namespace ResortEmpire.UI
             _ => $"Level {level + 1}: {price:N0} coins"
         };
 
-        // The button sits under the stats of the building, in the left column of the sheet.
         private bool EnsureUpgradeButton()
         {
             if (_upgradeButton != null) return true;
+            if (!CreateColumnButton("UpgradeButton", OnUpgrade, out _upgradeButton, out _upgradeLabel)) return false;
+            // The upgrade stays above the hire button, whichever was needed first.
+            if (_hireButton != null) _upgradeButton.transform.SetSiblingIndex(_hireButton.transform.GetSiblingIndex());
+            return true;
+        }
+
+        private bool EnsureHireButton()
+        {
+            if (_hireButton != null) return true;
+            return CreateColumnButton("HireManagerButton", OnHire, out _hireButton, out _hireLabel);
+        }
+
+        // The buttons sit under the stats of the building, in the left column of the sheet.
+        private bool CreateColumnButton(string buttonName, UnityEngine.Events.UnityAction onClick, out Button button, out TMP_Text label)
+        {
+            button = null;
+            label = null;
             if (upgradeButtonPrefab == null || seats == null) return false;
 
             var column = seats.transform.parent != null ? seats.transform.parent.parent : null;
             if (column == null) return false;
 
             var instance = Instantiate(upgradeButtonPrefab, column);
-            instance.name = "UpgradeButton";
+            instance.name = buttonName;
             if (!instance.TryGetComponent(out LayoutElement layout)) layout = instance.gameObject.AddComponent<LayoutElement>();
             layout.minHeight = upgradeButtonHeight;
             layout.preferredHeight = upgradeButtonHeight;
             // The column controls widths without expanding them: stretch to the full column.
             layout.flexibleWidth = 1f;
             // The prefab may not have run Awake yet when the sheet is still inactive.
-            _upgradeButton = instance.GetComponent<Button>();
-            _upgradeLabel = instance.GetComponentInChildren<TMP_Text>(true);
-            if (_upgradeLabel != null)
+            button = instance.GetComponent<Button>();
+            label = instance.GetComponentInChildren<TMP_Text>(true);
+            if (label != null)
             {
                 // The column is narrower than a standalone button, so long prices shrink to fit.
-                _upgradeLabel.enableAutoSizing = true;
-                _upgradeLabel.fontSizeMax = _upgradeLabel.fontSize;
-                _upgradeLabel.fontSizeMin = Mathf.Min(14f, _upgradeLabel.fontSize);
+                label.enableAutoSizing = true;
+                label.fontSizeMax = label.fontSize;
+                label.fontSizeMin = Mathf.Min(14f, label.fontSize);
             }
 
-            _upgradeButton.onClick.AddListener(OnUpgrade);
-            return _upgradeLabel != null;
+            button.onClick.AddListener(onClick);
+            return label != null;
         }
 
         private void OnUpgrade()
         {
             if (_target != null && _shownOffer == UpgradeOffer.Available) UpgradeClicked?.Invoke(_target);
+        }
+
+        private void ShowHire(bool force = false)
+        {
+            var manager = ManagerOf != null ? ManagerOf(_target) : null;
+            var offer = ManagerOfferFor != null && manager != null ? ManagerOfferFor(_target) : ManagerOffer.Hidden;
+            if (!force && offer == _shownManagerOffer && _hireButton != null) return;
+            _shownManagerOffer = offer;
+
+            if (offer == ManagerOffer.Hidden)
+            {
+                if (_hireButton != null) _hireButton.gameObject.SetActive(false);
+                return;
+            }
+
+            if (!EnsureHireButton()) return;
+            _hireButton.gameObject.SetActive(true);
+            _hireButton.interactable = offer == ManagerOffer.Available;
+            _hireLabel.text = HireText(offer, manager.HirePrice);
+        }
+
+        /// <summary>
+        /// Label of the hire button, as short as the upgrade one beside it: "Manager: 800 coins", or
+        /// just "Manager" once hired. The figure at the building shows who the manager is.
+        /// </summary>
+        public static string HireText(ManagerOffer offer, int price) => offer switch
+        {
+            ManagerOffer.Hidden => string.Empty,
+            ManagerOffer.Hired => "Manager",
+            _ => $"Manager: {price:N0} coins"
+        };
+
+        /// <summary>A service multiplier as the player reads it, e.g. "×1.2", with a dot in every language.</summary>
+        public static string MultiplierText(float multiplier) =>
+            "×" + multiplier.ToString("0.##", CultureInfo.InvariantCulture);
+
+        private void OnHire()
+        {
+            if (_target != null && _shownManagerOffer == ManagerOffer.Available) HireManagerClicked?.Invoke(_target);
         }
 
         private UICard NextCard(int index)
