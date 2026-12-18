@@ -1,0 +1,75 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &6427238496604642500
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 4070409171667789628, guid: 324a9d6a41974d6e844e71d6acd9edf1, type: 3}
+      propertyPath: m_Name
+      value: Receptionist
+      objectReference: {fileID: 0}
+    - target: {fileID: 4094086546656666952, guid: 324a9d6a41974d6e844e71d6acd9edf1, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4094086546656666952, guid: 324a9d6a41974d6e844e71d6acd9edf1, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4094086546656666952, guid: 324a9d6a41974d6e844e71d6acd9edf1, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4094086546656666952, guid: 324a9d6a41974d6e844e71d6acd9edf1, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4094086546656666952, guid: 324a9d6a41974d6e844e71d6acd9edf1, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4094086546656666952, guid: 324a9d6a41974d6e844e71d6acd9edf1, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4094086546656666952, guid: 324a9d6a41974d6e844e71d6acd9edf1, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4094086546656666952, guid: 324a9d6a41974d6e844e71d6acd9edf1, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4094086546656666952, guid: 324a9d6a41974d6e844e71d6acd9edf1, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4094086546656666952, guid: 324a9d6a41974d6e844e71d6acd9edf1, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4922906868105497239, guid: 324a9d6a41974d6e844e71d6acd9edf1, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: d5dce8ce1be44a0b87417aabb1f69e62, type: 3}
+    - target: {fileID: 4922906868105497239, guid: 324a9d6a41974d6e844e71d6acd9edf1, type: 3}
+      propertyPath: m_WasSpriteAssigned
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8977252650440149646, guid: 324a9d6a41974d6e844e71d6acd9edf1, type: 3}
+      propertyPath: avatar
+      value: 
+      objectReference: {fileID: 21300000, guid: c39c2155dda6424b8bcce185a435dd9b, type: 3}
+    - target: {fileID: 8977252650440149646, guid: 324a9d6a41974d6e844e71d6acd9edf1, type: 3}
+      propertyPath: displayName
+      value: Receptionist
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 324a9d6a41974d6e844e71d6acd9edf1, type: 3}
