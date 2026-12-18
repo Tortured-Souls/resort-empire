@@ -532,6 +532,13 @@ namespace ResortEmpire.World
                 _waveNeeds.AddRange(guest.Needs.Needs);
             }
 
+            foreach (var need in _waveNeeds)
+            {
+                if (!need.IsFromRush) continue;
+                guestsTotal++;
+                if (need.IsCompleted) guestsServed++;
+            }
+
             var report = WaveReportBuilder.Create(_wave, guestsServed, guestsTotal, _waveNeeds, satisfaction);
             report.CoinsEarned = CoinWallet.RewardForWave(_waveNeeds.Count, report.Stars, report.IsPerfect);
             report.EnergyEarned = EnergyWallet.RewardForStars(report.Stars);

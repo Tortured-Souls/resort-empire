@@ -68,7 +68,7 @@ namespace ResortEmpire.World
                 // Nobody can take it now. It waits for a guest to step off the ship or to be served.
                 if (guest == null) break;
 
-                guest.Needs.AddNeed(need);
+                guest.Needs.AddRushNeed(need);
                 _rushed.Add(guest);
                 _unitsLeft--;
             }

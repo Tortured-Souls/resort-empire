@@ -44,10 +44,10 @@ namespace ResortEmpire.World
         /// <summary>Number of the finished wave, 1-based.</summary>
         public int Wave { get; set; }
 
-        /// <summary>Guests whose needs were served during the wave.</summary>
+        /// <summary>Guests whose needs were served during the wave, including served sudden rush units.</summary>
         public int GuestsServed { get; set; }
 
-        /// <summary>Guests who arrived with the wave.</summary>
+        /// <summary>Guests who arrived with the wave plus the units of a sudden rush.</summary>
         public int GuestsTotal { get; set; }
 
         /// <summary>Final wave satisfaction in the 0–1 range.</summary>

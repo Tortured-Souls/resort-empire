@@ -21,12 +21,20 @@ namespace ResortEmpire.NPC
         [SerializeField] private NeedType type;
         [SerializeField] private float waitingSeconds;
         [SerializeField] private bool isCompleted;
+        [SerializeField] private bool isFromRush;
 
         public NeedType Type => type;
         public float WaitingSeconds => waitingSeconds;
         public bool IsCompleted => isCompleted;
 
-        public Need(NeedType type) => this.type = type;
+        /// <summary>True for a unit added by a sudden rush; the wave report counts it as one more guest.</summary>
+        public bool IsFromRush => isFromRush;
+
+        public Need(NeedType type, bool isFromRush = false)
+        {
+            this.type = type;
+            this.isFromRush = isFromRush;
+        }
 
         /// <summary>Weight of the need in the wave satisfaction formula; 1.0 for regular needs.</summary>
         public float Weight => 1f;
