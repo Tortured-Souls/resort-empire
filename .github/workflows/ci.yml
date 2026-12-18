@@ -132,3 +132,34 @@ jobs:
           name: ResortEmpire-${{ matrix.targetPlatform }}
           path: build/${{ matrix.targetPlatform }}
           retention-days: 14
+
+  release:
+    name: Publish Android release
+    needs: [meta-files, build]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Attach the CI APK to the Git Flow release
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          # Git Flow pushes main and its annotated version tag separately.
+          tag=$(gh api --paginate "repos/$GH_REPO/tags?per_page=100" |
+            jq -r '.[] | select(.commit.sha == env.GITHUB_SHA) | .name |
+              select(test("^[0-9]+[.][0-9]+[.][0-9]+$"))')
+          if [[ -z "$tag" ]]; then
+            echo "No release tag points to $GITHUB_SHA; skipping publication."
+            exit 0
+          fi
+
+          gh run download "$GITHUB_RUN_ID" --name ResortEmpire-Android
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" ResortEmpire.apk --clobber
+          else
+            gh release create "$tag" ResortEmpire.apk --verify-tag --title "$tag" --generate-notes
+          fi
