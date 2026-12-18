@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ResortEmpire.NPC;
 using ResortEmpire.UI;
 using UnityEngine;
 
@@ -28,6 +29,8 @@ namespace ResortEmpire.World
         [Tooltip("Placed at the start of the game. All but the last one start with a worker.")]
         [SerializeField] private List<StartingBuilding> startingBuildings = new();
         [SerializeField] private List<BuildingPlot> plots = new();
+        [Tooltip("Managers the player can hire, at most one per need (SCRUM-97 to 101).")]
+        [SerializeField] private List<Manager> managers = new();
 
         private readonly List<Building> _buildings = new();
         private readonly Dictionary<Building, int> _suggestedLevel = new();
@@ -52,6 +55,9 @@ namespace ResortEmpire.World
         /// building, once per building and level. The upgrade suggestion panel listens to it.
         /// </summary>
         public event Action<Building> UpgradeAvailable;
+
+        /// <summary>Raised after a manager was hired, paid for and placed at <see cref="Building"/>.</summary>
+        public event Action<Building> ManagerHired;
 
         /// <summary>Raised with the new worker count.</summary>
         public event Action<int> WorkersChanged;
@@ -100,6 +106,9 @@ namespace ResortEmpire.World
                 workerPanel.MoveClicked += OnMoveClicked;
                 workerPanel.UpgradeClicked += OnUpgradeClicked;
                 workerPanel.UpgradeOfferFor = UpgradeOfferFor;
+                workerPanel.HireManagerClicked += OnHireManagerClicked;
+                workerPanel.ManagerOfferFor = ManagerOfferFor;
+                workerPanel.ManagerOf = ManagerOf;
             }
 
             foreach (var plot in plots) plot.Clicked += OnPlotClicked;
@@ -119,6 +128,9 @@ namespace ResortEmpire.World
                 workerPanel.MoveClicked -= OnMoveClicked;
                 workerPanel.UpgradeClicked -= OnUpgradeClicked;
                 workerPanel.UpgradeOfferFor = null;
+                workerPanel.HireManagerClicked -= OnHireManagerClicked;
+                workerPanel.ManagerOfferFor = null;
+                workerPanel.ManagerOf = null;
             }
 
             foreach (var plot in plots) plot.Clicked -= OnPlotClicked;
@@ -173,7 +185,7 @@ namespace ResortEmpire.World
         /// their workers, so the resort looks as it could at that wave. Coins and energy stay.
         /// </summary>
         /// <param name="completedWaves">Number of the last completed wave.</param>
-        /// <param name="resetLevels">Also take every remaining building back to level 1.</param>
+        /// <param name="resetLevels">Also take every remaining building back to level 1, without its manager.</param>
         public void DebugSetCompletedWaves(int completedWaves, bool resetLevels = false)
         {
             _completedWaves = Mathf.Max(0, completedWaves);
@@ -204,7 +216,13 @@ namespace ResortEmpire.World
 
             if (resetLevels)
             {
-                foreach (var building in _buildings) building.DebugResetLevel();
+                foreach (var building in _buildings)
+                {
+                    building.DebugResetLevel();
+                    var manager = building.DebugRemoveManager();
+                    if (manager != null) DestroyManager(manager);
+                }
+
                 _suggestedLevel.Clear();
             }
 
@@ -219,6 +237,18 @@ namespace ResortEmpire.World
             foreach (var building in _buildings) building.SetWorker(staffed.Contains(building));
 
             WorkersChanged?.Invoke(Workers);
+            if (workerPanel != null) workerPanel.Refresh();
+        }
+
+        /// <summary>Places the saved managers again, without paying for them.</summary>
+        /// <param name="managed">Buildings that had a manager when the game was saved.</param>
+        public void RestoreManagers(IEnumerable<Building> managed)
+        {
+            foreach (var building in managed)
+            {
+                if (building != null && _buildings.Contains(building) && building.Manager == null) PlaceManager(building);
+            }
+
             if (workerPanel != null) workerPanel.Refresh();
         }
 
@@ -362,6 +392,69 @@ namespace ResortEmpire.World
             return true;
         }
 
+        /// <summary>The manager the player can hire for buildings serving <paramref name="need"/>, or null.</summary>
+        public Manager ManagerFor(NeedType need)
+        {
+            foreach (var manager in managers)
+            {
+                if (manager != null && manager.ManagedNeed == need) return manager;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// True when the player can hire the manager of <paramref name="building"/> right now: between
+        /// waves, the building has none yet, there is one for its need and the player has the coins.
+        /// </summary>
+        public bool CanHireManager(Building building)
+        {
+            if (building == null || building.Manager != null || !Allows(WaveAction.HireManager)) return false;
+            var manager = ManagerFor(building.ServedNeed);
+            return manager != null && wallet != null && wallet.CanAfford(manager.HirePrice);
+        }
+
+        /// <summary>
+        /// Hires the manager of <paramref name="building"/>: pays its price once and places it next to
+        /// the worker; the building serves faster from now on (build document §5.3.2).
+        /// </summary>
+        public bool TryHireManager(Building building)
+        {
+            if (!CanHireManager(building) || !_buildings.Contains(building)) return false;
+
+            int price = ManagerFor(building.ServedNeed).HirePrice;
+            var manager = PlaceManager(building);
+            if (manager == null) return false;
+            // Paid only after the manager is in place, so a failed hire is never counted as spent.
+            wallet.TrySpendCoins(price);
+
+            ManagerHired?.Invoke(building);
+            // The toast canvas lives in DontDestroyOnLoad, which only exists in Play mode.
+            if (Application.isPlaying)
+                Notifications.Show($"{manager.DisplayName} hired!", $"{building.DisplayName}: service {WorkerAllocationPanel.MultiplierText(manager.ServiceMultiplier)}");
+            return true;
+        }
+
+        // A new instance of the manager for the building's need, in charge of it; null if none fits.
+        private Manager PlaceManager(Building building)
+        {
+            var prefab = ManagerFor(building.ServedNeed);
+            if (prefab == null) return null;
+
+            var manager = Instantiate(prefab);
+            manager.name = prefab.name;
+            if (building.TryAssignManager(manager)) return manager;
+
+            DestroyManager(manager);
+            return null;
+        }
+
+        private static void DestroyManager(Manager manager)
+        {
+            if (Application.isPlaying) Destroy(manager.gameObject);
+            else DestroyImmediate(manager.gameObject);
+        }
+
         // Suggests every upgrade the player can afford, each level only once.
         private void SuggestUpgrades()
         {
@@ -420,6 +513,26 @@ namespace ResortEmpire.World
         private void OnUpgradeClicked(Building building)
         {
             if (TryUpgrade(building) && workerPanel != null) workerPanel.Refresh();
+        }
+
+        // Hire button of the building panel: only between waves, like the upgrade button, and only
+        // for buildings that have a manager to hire or already have one (SCRUM-111).
+        private WorkerAllocationPanel.ManagerOffer ManagerOfferFor(Building building)
+        {
+            if (building == null || !Allows(WaveAction.HireManager)) return WorkerAllocationPanel.ManagerOffer.Hidden;
+            if (building.Manager != null) return WorkerAllocationPanel.ManagerOffer.Hired;
+            if (ManagerFor(building.ServedNeed) == null) return WorkerAllocationPanel.ManagerOffer.Hidden;
+            return CanHireManager(building)
+                ? WorkerAllocationPanel.ManagerOffer.Available
+                : WorkerAllocationPanel.ManagerOffer.NotAffordable;
+        }
+
+        private Manager ManagerOf(Building building) =>
+            building == null ? null : building.Manager != null ? building.Manager : ManagerFor(building.ServedNeed);
+
+        private void OnHireManagerClicked(Building building)
+        {
+            if (TryHireManager(building) && workerPanel != null) workerPanel.Refresh();
         }
 
         private void OnBalanceChanged(int balance)
