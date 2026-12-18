@@ -90,5 +90,44 @@ namespace ResortEmpire.Tests
             Assert.AreEqual("Ignore", buttons["IgnoreButton"].GetComponentInChildren<TMP_Text>().text,
                 "The prompt offers the three choices of the build document.");
         }
+
+        [UnityTest]
+        public IEnumerator RushUnits_CountAsGuestsAndCoinsInTheReport()
+        {
+            SceneManager.sceneLoaded += RemoveGameSaver;
+            SceneManager.LoadScene("GameWorld");
+            yield return Frames(2);
+            var waves = Object.FindAnyObjectByType<WaveManager>();
+            var rush = new SerializedObject(Object.FindAnyObjectByType<SuddenRush>());
+            rush.FindProperty("rushWave").intValue = waves.Wave + 1;
+            rush.FindProperty("rushTime").floatValue = 0f;
+            rush.FindProperty("rushDuration").floatValue = 0f;
+            rush.ApplyModifiedPropertiesWithoutUndo();
+
+            Assert.IsTrue(waves.StartWave());
+            Assert.IsTrue(waves.DebugSkipArrival());
+            yield return Frames(1);
+            int units = waves.Guests.Sum(guest => guest.Needs.Needs.Count);
+            // A guest still waiting for the rushed need does not take a unit, so fewer than rush_units may be dealt out.
+            int rushUnits = waves.Guests.Sum(guest => guest.Needs.Needs.Count(need => need.IsFromRush));
+            Assert.Greater(rushUnits, 0);
+
+            Assert.IsTrue(waves.DebugCompleteWave());
+            yield return Frames(3);
+
+            Assert.AreEqual(WaveState.WaveComplete, waves.State);
+            WaveReport report = waves.Report;
+            Assert.AreEqual(waves.PlannedGuests + rushUnits, report.GuestsTotal);
+            Assert.AreEqual(report.GuestsTotal, report.GuestsServed);
+            Assert.AreEqual(CoinWallet.RewardForWave(units, report.Stars, report.IsPerfect), report.CoinsEarned);
+        }
+
+        [Test]
+        public void RushNeed_StaysMarkedInTheSave()
+        {
+            var loaded = JsonUtility.FromJson<Need>(JsonUtility.ToJson(new Need(NeedType.Food, isFromRush: true)));
+
+            Assert.IsTrue(loaded.IsFromRush);
+        }
     }
 }

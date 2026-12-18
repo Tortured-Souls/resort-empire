@@ -37,8 +37,8 @@ namespace ResortEmpire.NPC
             foreach (var type in types) needs.Add(new Need(type));
         }
 
-        /// <summary>Adds a request after the others, also during a visit or after it was completed.</summary>
-        public void AddNeed(NeedType type) => needs.Add(new Need(type));
+        /// <summary>Adds a sudden rush request after the others, also during a visit or after it was completed.</summary>
+        public void AddRushNeed(NeedType type) => needs.Add(new Need(type, isFromRush: true));
 
         /// <summary>Replaces the needs with saved ones, keeping their waiting times and completion.</summary>
         /// <param name="saved">Needs read from a save.</param>
