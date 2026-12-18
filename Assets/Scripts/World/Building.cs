@@ -22,6 +22,9 @@ namespace ResortEmpire.World
 
         internal const int QueueWarningThreshold = 3;
 
+        // The manager stands on the other side of the worker.
+        private static readonly Vector3 SpecialistOffsetFromWorker = new(-0.4f, 0.05f, 0f);
+
         /// <summary>Where a visitor shows while using the building, sitting or standing.</summary>
         [Serializable]
         public struct VisitorPivot
@@ -68,6 +71,7 @@ namespace ResortEmpire.World
         private float _boostTimeLeft;
         private float _boostServiceMultiplier = 1f;
         private bool _boostPaused;
+        private Specialist _specialist;
         private readonly List<GameObject> _queue = new();
         private int _visitorCount;
         private bool _hasWorker;
@@ -183,6 +187,9 @@ namespace ResortEmpire.World
 
         /// <summary>Service time multiplier of the running boost, 1 without a boost.</summary>
         public float BoostServiceMultiplier => _boostServiceMultiplier;
+
+        /// <summary>The specialist assigned to this building, or null.</summary>
+        public Specialist Specialist => _specialist;
 
         private void Awake() => ApplyWorkerFigure();
 
@@ -330,6 +337,23 @@ namespace ResortEmpire.World
         private void ApplyWorkerFigure()
         {
             if (workerFigure != null) workerFigure.enabled = _hasWorker;
+        }
+
+        /// <summary>
+        /// Assigns <paramref name="specialist"/> to this building and stands them next to its worker. The
+        /// service stays the same. Hiring and paying is up to the caller.
+        /// </summary>
+        /// <param name="specialist">Specialist in the scene.</param>
+        /// <returns>False when this building has a specialist or the specialist works in another building.</returns>
+        public bool TryAssignSpecialist(Specialist specialist)
+        {
+            if (specialist == null || _specialist != null || specialist.GetComponentInParent<Building>() != null) return false;
+
+            _specialist = specialist;
+            Vector3 workerPosition = workerFigure != null ? workerFigure.transform.position : EntrancePosition;
+            specialist.transform.SetParent(transform);
+            specialist.transform.position = workerPosition + SpecialistOffsetFromWorker;
+            return true;
         }
 
         /// <summary>
