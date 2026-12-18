@@ -22,9 +22,6 @@ namespace ResortEmpire.World
 
         internal const int QueueWarningThreshold = 3;
 
-        // The manager stands on the other side of the worker.
-        private static readonly Vector3 SpecialistOffsetFromWorker = new(-0.4f, 0.05f, 0f);
-
         /// <summary>Where a visitor shows while using the building, sitting or standing.</summary>
         [Serializable]
         public struct VisitorPivot
@@ -34,6 +31,9 @@ namespace ResortEmpire.World
             [Tooltip("The visitor stands here instead of sitting.")]
             public bool standing;
         }
+
+        // The manager stands on the other side of the worker.
+        private static readonly Vector3 SpecialistOffsetFromWorker = new(-0.4f, 0.05f, 0f);
 
         [SerializeField] private string displayName = "Building";
         [SerializeField] private Transform entrance;
