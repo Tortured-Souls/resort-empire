@@ -40,6 +40,9 @@ namespace ResortEmpire.World
         public WaveState state = WaveState.AwaitingWave;
         public float arrivalElapsed;
         public bool arrivalOpen;
+
+        /// <summary>Seed of the <see cref="GuestNeedPlan"/>, so guests still on the ship keep their needs.</summary>
+        public int needSeed;
         public List<GuestSnapshot> guests = new();
         public List<BuildingOccupancy> buildings = new();
 
