@@ -26,9 +26,9 @@ namespace ResortEmpire.Tests
         }
 
         [Test]
-        public void Reputation_IsNamedAmongTheRewards()
+        public void Reputation_ShowsTheAmountNextToItsIcon()
         {
-            Assert.AreEqual("+15 Reputation", WaveReportPanel.ReputationText(15));
+            Assert.AreEqual("+15", WaveReportPanel.ReputationText(15));
         }
 
         [Test]
