@@ -12,8 +12,9 @@ namespace ResortEmpire.World
     /// document §4.4–4.5). Workers are assigned by <see cref="BuildingSystem"/>; a tap on the
     /// building raises <see cref="Clicked"/>, so it needs a <see cref="Collider2D"/>.
     /// A floating badge marks an unstaffed building with at least three guests waiting.
+    /// Reception, Restaurant and the others are prefabs of this class that differ only in their data.
     /// </summary>
-    public class Building : MonoBehaviour, IPointerClickHandler
+    public sealed class Building : MonoBehaviour, IPointerClickHandler
     {
         public const int MaxLevel = 3;
 
@@ -245,7 +246,6 @@ namespace ResortEmpire.World
             if (slot >= 0) _visitors[slot] = visitor;
             else _visitors.Add(visitor);
             _visitorCount++;
-            OnVisitorEntered(visitor);
             VisitorsChanged?.Invoke(this);
             return true;
         }
@@ -266,7 +266,6 @@ namespace ResortEmpire.World
             _visitors[slot] = null;
             _visitorCount--;
 
-            OnVisitorLeft(visitor);
             VisitorsChanged?.Invoke(this);
         }
 
@@ -419,7 +418,7 @@ namespace ResortEmpire.World
             return true;
         }
 
-        protected virtual void Update()
+        private void Update()
         {
             if (!IsBoosted || _boostPaused) return;
 
@@ -433,9 +432,5 @@ namespace ResortEmpire.World
         }
 
         private SpriteRenderer Renderer => _renderer != null ? _renderer : _renderer = GetComponent<SpriteRenderer>();
-
-        protected virtual void OnVisitorEntered(GameObject visitor) { }
-
-        protected virtual void OnVisitorLeft(GameObject visitor) { }
     }
 }

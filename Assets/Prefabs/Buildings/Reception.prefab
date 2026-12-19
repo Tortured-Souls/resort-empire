@@ -294,9 +294,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 7994664862410438278}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2427b95f9d00098498d5153c63b634f7, type: 3}
+  m_Script: {fileID: 11500000, guid: 6eee1d67406e5ce45b6f839439c21996, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.Reception
+  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.Building
   displayName: Reception
   entrance: {fileID: 546127876952525903}
   capacity: 4

@@ -201,9 +201,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 4416732960513137978}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e2c4f17e1c44d71fe5507ceae3fba2ed, type: 3}
+  m_Script: {fileID: 11500000, guid: 6eee1d67406e5ce45b6f839439c21996, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.Restaurant
+  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.Building
   displayName: Restaurant
   entrance: {fileID: 3547000188283554281}
   capacity: 3
