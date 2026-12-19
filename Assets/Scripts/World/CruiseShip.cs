@@ -5,7 +5,7 @@ namespace ResortEmpire.World
     /// <summary>
     /// The cruise ship that brings each wave of guests to the island. Between waves it waits
     /// off-screen; <see cref="SailIn"/> brings it bow first to its dock (the position it has in
-    /// the scene) and <see cref="SailAway"/> backs it out the same way. NPCs are spawned at
+    /// the scene) and <see cref="SailAway"/> turns it around to sail back. NPCs are spawned at
     /// <see cref="SpawnPoint"/>, which moves with the ship.
     /// </summary>
     [RequireComponent(typeof(SpriteRenderer))]
@@ -67,6 +67,7 @@ namespace ResortEmpire.World
             _phase = Phase.Docked;
             _position = _dockPosition;
             transform.position = _position;
+            _renderer.flipX = false;
             _renderer.enabled = true;
         }
 
@@ -84,6 +85,7 @@ namespace ResortEmpire.World
             _to = destination;
             _duration = Mathf.Max(0.01f, seconds);
             _elapsed = 0f;
+            _renderer.flipX = phase == Phase.SailingAway;
             _renderer.enabled = true;
         }
 
