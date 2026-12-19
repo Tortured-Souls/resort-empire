@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace ResortEmpire.Tests
 {
-    /// <summary>Edit Mode tests for the manager base class, its prefab and its effect on a building (SCRUM-72) and the named managers (SCRUM-97).</summary>
+    /// <summary>Edit Mode tests for the manager base class, its prefab and its effect on a building (SCRUM-72) and the named managers (SCRUM-97 to 101).</summary>
     public class ManagerTests
     {
         private const string PrefabPath = "Assets/Prefabs/NPC/Manager.prefab";
@@ -87,6 +87,7 @@ namespace ResortEmpire.Tests
         public void NoManager_IsRefused() => Assert.IsFalse(_building.TryAssignManager(null));
 
         [TestCase("Receptionist", NeedType.Rooms)]
+        [TestCase("Bartender", NeedType.Drinks)]
         public void Variant_HasItsOwnNameNeedAndArt(string prefab, NeedType need)
         {
             var manager = AssetDatabase.LoadAssetAtPath<Manager>($"Assets/Prefabs/NPC/{prefab}.prefab");
