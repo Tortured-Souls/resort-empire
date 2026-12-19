@@ -22,6 +22,7 @@ namespace ResortEmpire.UI
         private const string NothingWentWell = "Nothing this time";
         private const string NothingToImprove = "Nothing, great wave!";
         private const string NoQueue = "no queue";
+        private const string ReputationLabel = "Reputation";
         private const int ContentPadding = 28;
         private const float ContentSpacing = 10f;
         private const float RowSpacing = 8f;
@@ -57,6 +58,7 @@ namespace ResortEmpire.UI
         private TMP_Text _satisfaction;
         private TMP_Text _coins;
         private TMP_Text _energy;
+        private TMP_Text _reputation;
         private TMP_Text _resortValue;
         private VerticalLayoutGroup _wentWell;
         private VerticalLayoutGroup _needsImprovement;
@@ -76,6 +78,11 @@ namespace ResortEmpire.UI
 
         public static string ReasonText(NeedResult result) =>
             result.WaitSeconds < 1 ? $"{result.NeedName}: {NoQueue}" : $"{result.NeedName}: waited {result.WaitSeconds} s";
+
+        /// <summary>Reputation among the rewards, e.g. "+15 Reputation".</summary>
+        /// <param name="amount">Reputation the wave earned.</param>
+        /// <returns>The text of the reward.</returns>
+        public static string ReputationText(int amount) => $"+{amount:N0} {ReputationLabel}";
 
         private void Awake()
         {
@@ -122,6 +129,7 @@ namespace ResortEmpire.UI
             _satisfaction.text = $"Wave Satisfaction: <b>{report.SatisfactionPercent}%</b>";
             _coins.text = $"+{report.CoinsEarned:N0}";
             _energy.text = $"+{report.EnergyEarned:N0}";
+            _reputation.text = ReputationText(report.ReputationEarned);
             _resortValue.text = $"+{ResortValue.Format(report.ResortValueGained)}";
             FillColumn(_wentWell, report.WentWell, NothingWentWell);
             FillColumn(_needsImprovement, report.NeedsImprovement, NothingToImprove);
@@ -224,6 +232,7 @@ namespace ResortEmpire.UI
             row.spacing = RewardSpacing;
             _coins = AddReward(row.transform, coinIcon);
             _energy = AddReward(row.transform, energyIcon);
+            _reputation = AddReward(row.transform, null);
             _resortValue = AddReward(row.transform, resortValueIcon);
             _resortValue.color = UIPalette.Positive;
         }

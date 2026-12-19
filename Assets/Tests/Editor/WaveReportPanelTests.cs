@@ -26,6 +26,12 @@ namespace ResortEmpire.Tests
         }
 
         [Test]
+        public void Reputation_IsNamedAmongTheRewards()
+        {
+            Assert.AreEqual("+15 Reputation", WaveReportPanel.ReputationText(15));
+        }
+
+        [Test]
         public void OceanView_KeepsItsDisplayName()
         {
             Assert.AreEqual("Ocean View: waited 12 s", WaveReportPanel.ReasonText(new NeedResult(NeedType.OceanView, 0.9f, 12f)));

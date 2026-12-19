@@ -44,6 +44,9 @@ namespace ResortEmpire.Save
         public int energy;
         public int completedWaves;
 
+        /// <summary>Reputation of the resort; 0 in saves written before it was stored.</summary>
+        public int reputation;
+
         /// <summary>Resort Value; 0 in saves written before it was stored (it is never below 3,000).</summary>
         public int resortValue;
         public List<int> boughtPlots = new();
