@@ -53,6 +53,8 @@ namespace ResortEmpire.World
         [SerializeField, Range(0.01f, 1f)] private float emptyUtilization = 0.33f;
         [Tooltip("Worker standing at the building; hidden while nobody works here.")]
         [SerializeField] private SpriteRenderer workerFigure;
+        [Tooltip("Where a hired manager stands. Empty: beside the worker.")]
+        [SerializeField] private Transform managerSpot;
         [SerializeField] private Vector2 queueStep = new(-0.3f, -0.2f);
         [Tooltip("Guests shown standing in the queue. Guests behind them keep waiting, out of sight, and a +N label counts them.")]
         [SerializeField, Min(1)] private int visibleQueue = 4;
@@ -347,14 +349,17 @@ namespace ResortEmpire.World
             if (manager == null || _manager != null || manager.ManagedNeed != servedNeed) return false;
 
             _manager = manager;
-            Vector3 workerPosition = workerFigure != null ? workerFigure.transform.position : EntrancePosition;
             manager.transform.SetParent(transform);
-            manager.transform.position = workerPosition + ManagerOffsetFromWorker;
-            // Both stand on the same line, so the sort by Y cannot decide: the manager stays behind the worker.
+            Vector3 workerPosition = workerFigure != null ? workerFigure.transform.position : EntrancePosition;
+            // A spot of its own where the art leaves room, else beside the worker.
+            manager.transform.position = managerSpot != null ? managerSpot.position : workerPosition + ManagerOffsetFromWorker;
+
             if (workerFigure != null && manager.TryGetComponent(out SpriteRenderer figure))
             {
                 figure.sortingLayerID = workerFigure.sortingLayerID;
-                figure.sortingOrder = workerFigure.sortingOrder - 1;
+                // Beside the worker both stand on one line, so the sort by Y cannot decide: the manager
+                // stays behind. On its own spot the sort by Y orders them.
+                figure.sortingOrder = managerSpot != null ? workerFigure.sortingOrder : workerFigure.sortingOrder - 1;
             }
 
             return true;
