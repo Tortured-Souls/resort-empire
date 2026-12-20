@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace ResortEmpire.Tests
 {
-    /// <summary>Edit Mode tests for the manager base class, its prefab and its effect on a building (SCRUM-72).</summary>
+    /// <summary>Edit Mode tests for the manager base class, its prefab and its effect on a building (SCRUM-72) and the named managers (SCRUM-97).</summary>
     public class ManagerTests
     {
         private const string PrefabPath = "Assets/Prefabs/NPC/Manager.prefab";
@@ -85,5 +85,18 @@ namespace ResortEmpire.Tests
 
         [Test]
         public void NoManager_IsRefused() => Assert.IsFalse(_building.TryAssignManager(null));
+
+        [TestCase("Receptionist", NeedType.Rooms)]
+        public void Variant_HasItsOwnNameNeedAndArt(string prefab, NeedType need)
+        {
+            var manager = AssetDatabase.LoadAssetAtPath<Manager>($"Assets/Prefabs/NPC/{prefab}.prefab");
+
+            Assert.AreSame(AssetDatabase.LoadAssetAtPath<Manager>(PrefabPath), PrefabUtility.GetCorrespondingObjectFromSource(manager));
+            Assert.AreEqual(prefab, manager.DisplayName);
+            Assert.AreEqual(need, manager.ManagedNeed);
+            Assert.AreEqual($"Assets/Art/UI/{prefab}Avatar.png", AssetDatabase.GetAssetPath(manager.Avatar));
+            Assert.AreEqual($"Assets/Art/NPC/{prefab}/Standing.png",
+                AssetDatabase.GetAssetPath(manager.GetComponent<SpriteRenderer>().sprite));
+        }
     }
 }
