@@ -90,6 +90,7 @@ namespace ResortEmpire.Tests
         [TestCase("Bartender", NeedType.Drinks)]
         [TestCase("Chef", NeedType.Food)]
         [TestCase("Lifeguard", NeedType.Relax)]
+        [TestCase("Bellhop", NeedType.OceanView)]
         public void Variant_HasItsOwnNameNeedAndArt(string prefab, NeedType need)
         {
             var manager = AssetDatabase.LoadAssetAtPath<Manager>($"Assets/Prefabs/NPC/{prefab}.prefab");
