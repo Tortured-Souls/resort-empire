@@ -13,7 +13,6 @@ namespace ResortEmpire.UI
     public sealed class HudController : MonoBehaviour
     {
         [Header("Top left")]
-        [SerializeField] private RectTransform reputationSlot;
         [Tooltip("Resort status: Ready for Guests between waves, Wave in progress during one (SCRUM-185).")]
         [SerializeField] private RectTransform statusSlot;
         [Tooltip("Card of the notification toast; the resort status shares its look.")]
@@ -24,12 +23,15 @@ namespace ResortEmpire.UI
         [SerializeField] private RectTransform gemsSlot;
         [SerializeField] private RectTransform displaySlot;
         [SerializeField] private RectTransform resortValueSlot;
+        [Tooltip("Last in the row, after Resort Value (SCRUM-81).")]
+        [SerializeField] private RectTransform reputationSlot;
 
         [Header("Icons")]
         [SerializeField] private Sprite coinIcon;
         [SerializeField] private Sprite gemIcon;
         [SerializeField] private Sprite energyIcon;
         [SerializeField] private Sprite resortValueIcon;
+        [SerializeField] private Sprite reputationIcon;
         [Tooltip("Card of the notification toast; the counters share its look.")]
         [SerializeField] private Sprite counterBackground;
 
@@ -42,6 +44,7 @@ namespace ResortEmpire.UI
         private Counter gemCounter;
         private Counter energyCounter;
         private Counter resortValueCounter;
+        private Counter reputationCounter;
         private ResortValue resortValue;
         private GemWallet gemWallet;
         private EnergyWallet energyWallet;
@@ -84,6 +87,13 @@ namespace ResortEmpire.UI
         {
             if (!TryGetComponent(out reputation))
                 reputation = gameObject.AddComponent<Reputation>();
+
+            if (reputationSlot != null)
+            {
+                reputationCounter = CreateCounter(reputationSlot, "ReputationCounter", "ReputationIcon", reputationIcon);
+                reputation.ValueChanged += UpdateReputation;
+                UpdateReputation(reputation.Value);
+            }
 
             if (coinsSlot != null)
             {
@@ -161,6 +171,7 @@ namespace ResortEmpire.UI
         private const string GemIconPath = "Assets/Art/UI/GemIcon.png";
         private const string EnergyIconPath = "Assets/Art/UI/EnergyIcon.png";
         private const string ResortValueIconPath = "Assets/Art/UI/ResortValueIcon.png";
+        private const string ReputationIconPath = "Assets/Art/UI/ReputationIcon.png";
         private const string CounterBackgroundPath = "Assets/Art/UI/Card.png";
         private const string StatusCardPath = "Assets/Art/UI/Card.png";
 
@@ -175,6 +186,8 @@ namespace ResortEmpire.UI
                 energyIcon = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(EnergyIconPath);
             if (resortValueIcon == null)
                 resortValueIcon = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(ResortValueIconPath);
+            if (reputationIcon == null)
+                reputationIcon = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(ReputationIconPath);
             if (counterBackground == null)
                 counterBackground = UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(CounterBackgroundPath);
             if (statusCard == null)
@@ -333,6 +346,8 @@ namespace ResortEmpire.UI
                 resortValue.ValueChanged -= UpdateResortValue;
             if (waveManager != null)
                 waveManager.StateChanged -= UpdateStatus;
+            if (reputation != null)
+                reputation.ValueChanged -= UpdateReputation;
         }
 
         /// <summary>
@@ -374,6 +389,12 @@ namespace ResortEmpire.UI
         private void UpdateResortValue(int value)
         {
             SetCount(resortValueCounter, ResortValue.Format(value));
+        }
+
+        /// <summary>Updates the reputation counter, last in the top right row (SCRUM-81).</summary>
+        private void UpdateReputation(int value)
+        {
+            SetCount(reputationCounter, value);
         }
 
         /// <summary>The wallet used by gameplay systems to award or spend gems.</summary>

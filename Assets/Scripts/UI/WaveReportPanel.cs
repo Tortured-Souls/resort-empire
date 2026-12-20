@@ -22,7 +22,6 @@ namespace ResortEmpire.UI
         private const string NothingWentWell = "Nothing this time";
         private const string NothingToImprove = "Nothing, great wave!";
         private const string NoQueue = "no queue";
-        private const string ReputationLabel = "Reputation";
         private const int ContentPadding = 28;
         private const float ContentSpacing = 10f;
         private const float RowSpacing = 8f;
@@ -47,6 +46,7 @@ namespace ResortEmpire.UI
         [SerializeField] private Sprite coinIcon;
         [SerializeField] private Sprite energyIcon;
         [SerializeField] private Sprite resortValueIcon;
+        [SerializeField] private Sprite reputationIcon;
         [SerializeField, Min(1f)] private float starSize = 64f;
         [SerializeField, Min(1f)] private float iconSize = 30f;
         [SerializeField] private Vector2 claimButtonSize = new(280f, 64f);
@@ -79,10 +79,10 @@ namespace ResortEmpire.UI
         public static string ReasonText(NeedResult result) =>
             result.WaitSeconds < 1 ? $"{result.NeedName}: {NoQueue}" : $"{result.NeedName}: waited {result.WaitSeconds} s";
 
-        /// <summary>Reputation among the rewards, e.g. "+15 Reputation".</summary>
+        /// <summary>Reputation among the rewards, e.g. "+15"; the medal icon says what it is.</summary>
         /// <param name="amount">Reputation the wave earned.</param>
         /// <returns>The text of the reward.</returns>
-        public static string ReputationText(int amount) => $"+{amount:N0} {ReputationLabel}";
+        public static string ReputationText(int amount) => $"+{amount:N0}";
 
         private void Awake()
         {
@@ -232,7 +232,7 @@ namespace ResortEmpire.UI
             row.spacing = RewardSpacing;
             _coins = AddReward(row.transform, coinIcon);
             _energy = AddReward(row.transform, energyIcon);
-            _reputation = AddReward(row.transform, null);
+            _reputation = AddReward(row.transform, reputationIcon);
             _resortValue = AddReward(row.transform, resortValueIcon);
             _resortValue.color = UIPalette.Positive;
         }
