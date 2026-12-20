@@ -169,7 +169,7 @@ namespace ResortEmpire.Tests
 
         [TestCase(Offer.Available, "Manager: 800 coins")]
         [TestCase(Offer.NotAffordable, "Manager: 800 coins")]
-        [TestCase(Offer.Hired, "Manager")]
+        [TestCase(Offer.Hired, "Manager hired")]
         [TestCase(Offer.Hidden, "")]
         public void HireButton_Text(Offer offer, string expected)
         {

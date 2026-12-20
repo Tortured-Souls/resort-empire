@@ -301,12 +301,12 @@ namespace ResortEmpire.UI
 
         /// <summary>
         /// Label of the hire button, as short as the upgrade one beside it: "Manager: 800 coins", or
-        /// just "Manager" once hired. The figure at the building shows who the manager is.
+        /// "Manager hired" once hired, so a hired manager is not mistaken for a missing price.
         /// </summary>
         public static string HireText(ManagerOffer offer, int price) => offer switch
         {
             ManagerOffer.Hidden => string.Empty,
-            ManagerOffer.Hired => "Manager",
+            ManagerOffer.Hired => "Manager hired",
             _ => $"Manager: {price:N0} coins"
         };
 
