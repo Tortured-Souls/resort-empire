@@ -7,8 +7,9 @@ namespace ResortEmpire.Save
 {
     /// <summary>
     /// Loads the local save when the GameWorld scene starts and writes it periodically, on every
-    /// wave state change, every bought plot and when the player leaves the game. The save holds the
-    /// whole resort including a running wave, so a game closed mid-wave continues where it stopped.
+    /// wave state change, every bought plot and hired manager and when the player leaves the game.
+    /// The save holds the whole resort including a running wave, so a game closed mid-wave
+    /// continues where it stopped.
     /// </summary>
     [DefaultExecutionOrder(100)]
     public sealed class GameSaver : MonoBehaviour
@@ -50,12 +51,17 @@ namespace ResortEmpire.Save
             _loaded = true;
 
             buildingSystem.BuildingPurchased += OnBuildingPurchased;
+            buildingSystem.ManagerHired += OnManagerHired;
             waveManager.StateChanged += OnWaveStateChanged;
         }
 
         private void OnDestroy()
         {
-            if (buildingSystem != null) buildingSystem.BuildingPurchased -= OnBuildingPurchased;
+            if (buildingSystem != null)
+            {
+                buildingSystem.BuildingPurchased -= OnBuildingPurchased;
+                buildingSystem.ManagerHired -= OnManagerHired;
+            }
             if (waveManager != null) waveManager.StateChanged -= OnWaveStateChanged;
         }
 
@@ -74,6 +80,9 @@ namespace ResortEmpire.Save
 
         private void OnBuildingPurchased(Building building) => Save();
 
+        // Saved right away: the coins are already spent, so a crash must not lose the manager.
+        private void OnManagerHired(Building building) => Save();
+
         private void OnWaveStateChanged(WaveState previous, WaveState next) => Save();
 
         private void Apply(SaveData data)
@@ -87,6 +96,7 @@ namespace ResortEmpire.Save
 
             var world = GameWorldController.Instance;
             var staffed = new HashSet<Building>();
+            var managed = new List<Building>();
             foreach (var saved in data.buildings)
             {
                 var building = world != null ? world.FindBuilding(saved.spotIndex) : null;
@@ -98,10 +108,12 @@ namespace ResortEmpire.Save
                 }
 
                 if (saved.hasWorker) staffed.Add(building);
+                if (saved.hasManager) managed.Add(building);
                 if (saved.boostSecondsLeft > 0f) building.StartBoost(saved.boostSecondsLeft, saved.boostServiceMultiplier);
             }
 
             if (data.HasWorkerLayout) buildingSystem.RestoreWorkers(staffed);
+            buildingSystem.RestoreManagers(managed);
 
             // Before the wave: restoring WAVE_COMPLETE may pay out the wave and add its Resort Value bonus.
             var resortValue = ResortValue.Of(_coinWallet);
@@ -163,7 +175,8 @@ namespace ResortEmpire.Save
                 if (!spot.IsOccupied || !spot.Building.TryGetComponent(out Building building)) continue;
                 var saved = new SavedBuilding(spot.Index, building.Level, building.HasWorker, building.BoostTimeLeft, building.BoostServiceMultiplier)
                 {
-                    boostUsedThisWave = boosts != null && boosts.WasUsedThisWave(building)
+                    boostUsedThisWave = boosts != null && boosts.WasUsedThisWave(building),
+                    hasManager = building.Manager != null
                 };
                 data.buildings.Add(saved);
             }

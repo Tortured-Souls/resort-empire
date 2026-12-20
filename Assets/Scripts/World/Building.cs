@@ -23,7 +23,7 @@ namespace ResortEmpire.World
 
         internal const int QueueWarningThreshold = 3;
 
-        private static readonly Vector3 ManagerOffsetFromWorker = new(0.4f, 0.05f, 0f);
+        private static readonly Vector3 ManagerOffsetFromWorker = new(0.3f, 0f, 0f);
 
         /// <summary>Where a visitor shows while using the building, sitting or standing.</summary>
         [Serializable]
@@ -356,7 +356,23 @@ namespace ResortEmpire.World
             Vector3 workerPosition = workerFigure != null ? workerFigure.transform.position : EntrancePosition;
             manager.transform.SetParent(transform);
             manager.transform.position = workerPosition + ManagerOffsetFromWorker;
+            // Both stand on the same line, so the sort by Y cannot decide: the manager stays behind the worker.
+            if (workerFigure != null && manager.TryGetComponent(out SpriteRenderer figure))
+            {
+                figure.sortingLayerID = workerFigure.sortingLayerID;
+                figure.sortingOrder = workerFigure.sortingOrder - 1;
+            }
+
             return true;
+        }
+
+        /// <summary>Debug panel only (SCRUM-140): takes the manager off the building, as if never hired.</summary>
+        /// <returns>The manager who ran the building, or null; destroying it is up to the caller.</returns>
+        public Manager DebugRemoveManager()
+        {
+            var manager = _manager;
+            _manager = null;
+            return manager;
         }
 
         private void ApplyWorkerFigure()

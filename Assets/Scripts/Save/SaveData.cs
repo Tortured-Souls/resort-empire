@@ -4,7 +4,7 @@ using ResortEmpire.World;
 
 namespace ResortEmpire.Save
 {
-    /// <summary>Level, worker and boost of the building standing on one building spot.</summary>
+    /// <summary>Level, worker, boost and manager of the building standing on one building spot.</summary>
     [Serializable]
     public struct SavedBuilding
     {
@@ -17,6 +17,9 @@ namespace ResortEmpire.Save
         /// <summary>True when the building had its boost in the saved wave (one boost per wave).</summary>
         public bool boostUsedThisWave;
 
+        /// <summary>True when the player had hired the manager of the building; false in older saves.</summary>
+        public bool hasManager;
+
         public SavedBuilding(int spotIndex, int level, bool hasWorker, float boostSecondsLeft, float boostServiceMultiplier)
         {
             this.spotIndex = spotIndex;
@@ -25,6 +28,7 @@ namespace ResortEmpire.Save
             this.boostSecondsLeft = boostSecondsLeft;
             this.boostServiceMultiplier = boostServiceMultiplier;
             boostUsedThisWave = false;
+            hasManager = false;
         }
     }
 

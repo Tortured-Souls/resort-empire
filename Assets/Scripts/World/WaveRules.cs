@@ -16,7 +16,10 @@ namespace ResortEmpire.World
         MoveWorker,
 
         /// <summary>Speeding up a building with Energy.</summary>
-        Boost
+        Boost,
+
+        /// <summary>Hiring a manager for a building with Coins.</summary>
+        HireManager
     }
 
     /// <summary>
@@ -30,6 +33,8 @@ namespace ResortEmpire.World
             WaveAction.StartWave => state == WaveState.AwaitingWave,
             // WR6: plots and upgrades are for the time between waves.
             WaveAction.BuyPlot or WaveAction.Upgrade => state is WaveState.AwaitingWave or WaveState.Upgrade,
+            // Managers are hired between waves only, like upgrades (build document §5.3.2).
+            WaveAction.HireManager => state is WaveState.AwaitingWave or WaveState.Upgrade,
             // Moving is free at any time, but in WAVE_PAUSED the player is not in the game (§4.5).
             WaveAction.MoveWorker => state != WaveState.WavePaused,
             // The boost speeds up a running wave only (§4.6).
