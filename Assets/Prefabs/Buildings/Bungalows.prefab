@@ -109,9 +109,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 503887160487196609}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c8626aabb3c3cdc4aa8f9779026ae679, type: 3}
+  m_Script: {fileID: 11500000, guid: 6eee1d67406e5ce45b6f839439c21996, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.Bungalows
+  m_EditorClassIdentifier: Assembly-CSharp::ResortEmpire.World.Building
   displayName: Bungalows
   entrance: {fileID: 6309101397224937884}
   capacity: 2
