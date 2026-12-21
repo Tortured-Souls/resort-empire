@@ -36,6 +36,9 @@ namespace ResortEmpire.UI
         private const float PremiumRowHeight = 92f;
         private const float StarSize = 24f;
         private const float FaceSize = 44f;
+        private const float RowSpacing = 12f;
+        private const float RowRightPadding = 18f;
+        private const float FeedbackRightPadding = 14f;
         private const float RowIconSize = 44f;
         private const float TagHeight = 34f;
         private const float TagPadding = 16f;
@@ -55,9 +58,6 @@ namespace ResortEmpire.UI
         /// <summary>Recovering: the queue is still long but getting shorter. Calm blue, not "done".</summary>
         private static readonly Color RecoveringColor = new Color32(0x2E, 0x86, 0xC1, 0xFF);
 
-        /// <summary>Placeholder until guests say what they think of the service.</summary>
-        public const string FeedbackPlaceholder = "Guest feedback will appear here";
-
         private readonly List<Row> _rows = new();
         private RectTransform _rect;
         private TextMeshProUGUI _title;
@@ -66,6 +66,11 @@ namespace ResortEmpire.UI
         private TextMeshProUGUI _caption;
         private GameObject _bar;
         private RectTransform _barFill;
+        private TextMeshProUGUI _quote;
+        private string _quoteText;
+        private float _quoteWidth;
+        private float _quoteReserve;
+        private readonly GuestFeedback _feedback = new();
 
         private sealed class Row
         {
@@ -90,18 +95,25 @@ namespace ResortEmpire.UI
 
             Build();
             waveManager.StateChanged += OnWaveStateChanged;
+            waveManager.QueueStateChanged += OnQueueStateChanged;
             gameObject.SetActive(IsShownIn(waveManager.State));
         }
 
         private void OnDestroy()
         {
-            if (waveManager != null) waveManager.StateChanged -= OnWaveStateChanged;
+            if (waveManager == null) return;
+            waveManager.StateChanged -= OnWaveStateChanged;
+            waveManager.QueueStateChanged -= OnQueueStateChanged;
         }
 
         private void OnWaveStateChanged(WaveState previous, WaveState next)
         {
             gameObject.SetActive(IsShownIn(next));
+            // Also when a wave is entered without the ship (debug jump, a game loaded mid-wave).
+            if (!IsShownIn(previous) && IsShownIn(next)) _feedback.Greet(Time.time);
         }
+
+        private void OnQueueStateChanged(NeedType need, QueueState state) => _feedback.Report(need, state);
 
         /// <summary>The panel lives from the ship sailing in until the wave report opens.</summary>
         public static bool IsShownIn(WaveState state) =>
@@ -123,6 +135,9 @@ namespace ResortEmpire.UI
             _barFill.anchorMax = new Vector2(planned > 0 ? Mathf.Clamp01((float)arrived / planned) : 0f, 1f);
 
             foreach (var row in _rows) ShowRow(row);
+            // Game time, so the guest talks at the same pace in game seconds when the game runs faster.
+            _feedback.Tick(Time.time, waveManager.QueueStateOf);
+            ShowQuote(Quoted(_feedback.Text), CountReserve());
             FitIntoColumn();
         }
 
@@ -319,15 +334,15 @@ namespace ResortEmpire.UI
             NewFeedback();
         }
 
-        // A guest's face and a short word about the service; last, so it never pushes the needs around.
+        // A guest's face and a short word about the service (SCRUM-201); last, so it never pushes the needs around.
         private void NewFeedback()
         {
             var feedback = NewChild("Feedback", transform);
             SetCard(feedback.gameObject.AddComponent<Image>(), card);
             feedback.GetComponent<Image>().raycastTarget = false;
             var layout = feedback.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.padding = new RectOffset(10, 14, 6, 10); // The card's shadow is at the bottom.
-            layout.spacing = 10f;
+            layout.padding = new RectOffset(10, (int)FeedbackRightPadding, 6, 10); // The card's shadow is at the bottom.
+            layout.spacing = 20f; // A letter wider than before, so the words do not crowd the face.
             layout.childAlignment = TextAnchor.MiddleLeft;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
@@ -339,14 +354,155 @@ namespace ResortEmpire.UI
             face.preserveAspect = true;
             face.raycastTarget = false;
             var faceLayout = face.gameObject.AddComponent<LayoutElement>();
+            // Fixed like the need icons: a long quote must not squeeze the face.
+            faceLayout.minWidth = FaceSize;
+            faceLayout.minHeight = FaceSize;
             faceLayout.preferredWidth = FaceSize;
             faceLayout.preferredHeight = FaceSize;
 
-            var quote = NewText("Quote", feedback, 18f, UIPalette.Text);
-            quote.textWrappingMode = TextWrappingModes.Normal;
-            quote.text = $"“{FeedbackPlaceholder}”";
-            quote.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+            _quote = NewText("Quote", feedback, 18f, UIPalette.Text);
+            _quote.textWrappingMode = TextWrappingModes.Normal;
+            _quote.alignment = TextAlignmentOptions.Center;
+            _quote.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
         }
+
+        // Only when the words or the card width change: measuring the text is not free.
+        private void ShowQuote(string text, float reserve)
+        {
+            float width = _quote.rectTransform.rect.width;
+            if (text == _quoteText && Mathf.Approximately(width, _quoteWidth) && Mathf.Approximately(reserve, _quoteReserve)) return;
+            _quoteText = text;
+            _quoteWidth = width;
+            _quoteReserve = reserve;
+            _quote.margin = Vector4.zero;
+            _quote.alignment = TextAlignmentOptions.Left;
+            _quote.text = text;
+            if (width <= 0f) return;
+
+            float WidthOf(string line) => _quote.GetPreferredValues(line).x;
+            float block = WidthOf(text);
+            if (block > width)
+            {
+                var lines = SplitInTwo(text, WidthOf, width);
+                if (lines != null)
+                {
+                    var (top, bottom) = lines.Value;
+                    float topWidth = WidthOf(top);
+                    float bottomWidth = WidthOf(bottom);
+                    string indent = Indent(Mathf.Abs(topWidth - bottomWidth));
+                    _quote.text = topWidth >= bottomWidth
+                        ? $"{top}\n{indent}{bottom}"
+                        : $"{indent}{top}</indent>\n{bottom}";
+                    block = Mathf.Max(topWidth, bottomWidth);
+                }
+                else
+                {
+                    // Too long for two lines: as many lines as it takes, about equally long.
+                    _quote.alignment = TextAlignmentOptions.Center;
+                    block = BalancedWidth(w => _quote.GetPreferredValues(text, w, 0f).y, width);
+                }
+            }
+
+            block = Mathf.Min(block + 1f, width); // A pixel to spare, so rounding never wraps a line.
+            float left = CentredLeft(block, width, reserve);
+            _quote.margin = new Vector4(left, 0f, width - block - left, 0f);
+        }
+
+        /// <summary>
+        /// Most the shorter line of a two-line quote is moved in: as far as in "Waiting ages for /
+        /// a cocktail…". Centring a very short line would leave it alone in the middle.
+        /// </summary>
+        public const float MaxLineIndent = 19f;
+
+        /// <summary>How far the shorter of two lines moves in: centred under the longer one, but no more than <see cref="MaxLineIndent"/>.</summary>
+        public static float LineIndent(float difference) => Mathf.Min(Mathf.Max(0f, difference) / 2f, MaxLineIndent);
+
+        private static string Indent(float difference) =>
+            $"<indent={LineIndent(difference).ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}px>";
+
+        /// <summary>How much longer the top line of a two-line quote should be than the bottom one.</summary>
+        public const float TopLineRatio = 1.5f;
+
+        /// <summary>A top line at least this many times the bottom one reads as clearly longer.</summary>
+        public const float ClearlyLonger = 1.15f;
+
+        /// <summary>
+        /// Breaks <paramref name="text"/> between two words into two lines that both fit
+        /// <paramref name="width"/>. Of the breaks whose top line is clearly longer, the one nearest
+        /// <see cref="TopLineRatio"/>; with none of those, the one with the longest top line. Null
+        /// when no break makes both lines fit.
+        /// </summary>
+        public static (string top, string bottom)? SplitInTwo(string text, System.Func<string, float> widthOf, float width)
+        {
+            var words = text.Split(' ');
+            (string top, string bottom)? best = null;
+            float bestMiss = float.MaxValue;
+            float bestRatio = 0f;
+            for (int split = 1; split < words.Length; split++)
+            {
+                string top = string.Join(" ", words, 0, split);
+                string bottom = string.Join(" ", words, split, words.Length - split);
+                float topWidth = widthOf(top);
+                float bottomWidth = widthOf(bottom);
+                if (topWidth > width || bottomWidth > width || bottomWidth <= 0f) continue;
+
+                float ratio = topWidth / bottomWidth;
+                bool better = ratio >= ClearlyLonger
+                    ? bestRatio < ClearlyLonger || Mathf.Abs(ratio - TopLineRatio) < bestMiss
+                    : bestRatio < ClearlyLonger && ratio > bestRatio;
+                if (!better) continue;
+                bestRatio = ratio;
+                bestMiss = Mathf.Abs(ratio - TopLineRatio);
+                best = (top, bottom);
+            }
+
+            return best;
+        }
+
+        // Room the need rows give to their count (28/39) on the right, measured from where the
+        // quote ends: the widest count, the gap before it and the rows' wider right padding.
+        private float CountReserve()
+        {
+            float widest = 0f;
+            foreach (var row in _rows)
+            {
+                if (row.Root.activeSelf) widest = Mathf.Max(widest, row.UnitsLayout.minWidth);
+            }
+
+            return widest <= 0f ? 0f : widest + RowSpacing + RowRightPadding - FeedbackRightPadding;
+        }
+
+        /// <summary>
+        /// Left offset of a text block <paramref name="block"/> wide in a line <paramref name="width"/>
+        /// wide: centred as if <paramref name="reserve"/> on the right were taken by a count like in
+        /// the need rows, so it lines up with the need names; a block too wide for that moves only
+        /// as far left as it can.
+        /// </summary>
+        public static float CentredLeft(float block, float width, float reserve) =>
+            Mathf.Clamp((width - reserve - block) / 2f, 0f, Mathf.Max(0f, width - block));
+
+        /// <summary>
+        /// Narrowest width that keeps the text on as many lines as at <paramref name="width"/>, so
+        /// the lines come out about equally long instead of a full line and a word or two below it.
+        /// <paramref name="heightAt"/> gives the text height at a width; one line stays as it is.
+        /// </summary>
+        public static float BalancedWidth(System.Func<float, float> heightAt, float width)
+        {
+            float height = heightAt(width);
+            float narrow = 0f;
+            float wide = width;
+            for (int step = 0; step < 12; step++)
+            {
+                float middle = (narrow + wide) / 2f;
+                if (heightAt(middle) > height + 0.5f) narrow = middle;
+                else wide = middle;
+            }
+
+            return wide;
+        }
+
+        /// <summary>The guest's words in quotation marks, as on the card in the UI handoff.</summary>
+        public static string Quoted(string line) => $"“{line}”";
 
         /// <summary>Ocean View is a premium need: few units, but they weigh more in the wave rating.</summary>
         public static bool IsPremium(NeedType need) => need == NeedType.OceanView;
@@ -361,8 +517,8 @@ namespace ResortEmpire.UI
             row.gameObject.AddComponent<LayoutElement>().preferredHeight = premium ? PremiumRowHeight : RowHeight;
 
             var rowLayout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
-            rowLayout.padding = new RectOffset(10, 18, 4, 8); // The card's shadow is at the bottom.
-            rowLayout.spacing = 12f;
+            rowLayout.padding = new RectOffset(10, (int)RowRightPadding, 4, 8); // The card's shadow is at the bottom.
+            rowLayout.spacing = RowSpacing;
             rowLayout.childAlignment = TextAnchor.MiddleLeft;
             rowLayout.childControlWidth = true;
             rowLayout.childControlHeight = true;
@@ -374,6 +530,9 @@ namespace ResortEmpire.UI
             icon.preserveAspect = true;
             icon.raycastTarget = false;
             var iconLayout = icon.gameObject.AddComponent<LayoutElement>();
+            // Fixed, so every icon is the same size whatever the length of the name beside it.
+            iconLayout.minWidth = RowIconSize;
+            iconLayout.minHeight = RowIconSize;
             iconLayout.preferredWidth = RowIconSize;
             iconLayout.preferredHeight = RowIconSize;
 
@@ -391,9 +550,9 @@ namespace ResortEmpire.UI
             label.fontSizeMin = RowLabelMinSize;
             label.fontSizeMax = 24f;
             label.text = premium ? "Ocean\nView" : need.ToString();
+            label.alignment = TextAlignmentOptions.Center;
             if (premium)
             {
-                label.alignment = TextAlignmentOptions.Center;
                 NewStar(label.transform.parent);
                 label.transform.SetSiblingIndex(1);
             }
@@ -402,6 +561,7 @@ namespace ResortEmpire.UI
             status.enableAutoSizing = true;
             status.fontSizeMin = 11f;
             status.fontSizeMax = 15f;
+            status.alignment = TextAlignmentOptions.Center;
             // Keeps its height while empty, so a row without a caption looks like one with it.
             status.gameObject.AddComponent<LayoutElement>().minHeight = 18f;
 
@@ -431,7 +591,7 @@ namespace ResortEmpire.UI
         {
             var line = NewChild("NameLine", parent);
             var layout = line.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.childAlignment = TextAnchor.MiddleLeft;
+            layout.childAlignment = TextAnchor.MiddleCenter;
             layout.spacing = 6f;
             layout.childControlWidth = true;
             layout.childControlHeight = true;
