@@ -25,6 +25,12 @@ namespace ResortEmpire.Tests
         }
 
         [Test]
+        public void UpgradeButton_WithGems_SaysSoInsteadOfThePrice()
+        {
+            Assert.AreEqual("Level 2: gems & coins", WorkerAllocationPanel.UpgradeText(Offer.AvailableWithGems, 1, 500));
+        }
+
+        [Test]
         public void UpgradeButton_AtMaxLevel_ShowsNoPrice()
         {
             Assert.AreEqual("Max level 3", WorkerAllocationPanel.UpgradeText(Offer.MaxLevel, 3, 0));

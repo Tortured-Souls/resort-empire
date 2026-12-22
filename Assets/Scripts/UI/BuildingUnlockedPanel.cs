@@ -62,16 +62,16 @@ namespace ResortEmpire.UI
 
         /// <summary>
         /// Opens the panel for <paramref name="plot"/>. <paramref name="unlock"/> runs when the
-        /// player presses Unlock and returns true when the building was bought, which closes the panel.
+        /// player presses Unlock and calls its argument once the building was bought, which closes the panel.
         /// </summary>
         /// <param name="plot">Plot that has just been opened for sale.</param>
-        /// <param name="affordable">True when the player has enough coins to buy it now.</param>
-        /// <param name="unlock">Buys the plot; returns true on success.</param>
-        public static void Show(BuildingPlot plot, bool affordable, Func<bool> unlock)
+        /// <param name="payment">How the player can pay for it now.</param>
+        /// <param name="unlock">Buys the plot, after a question if it takes gems.</param>
+        public static void Show(BuildingPlot plot, PaymentKind payment, Action<Action> unlock)
         {
             if (plot == null || plot.BuildingPrefab == null) return;
             if (_instance == null) _instance = Instantiate(Resources.Load<BuildingUnlockedPanel>(ResourceName));
-            _instance.Display(plot, affordable, unlock);
+            _instance.Display(plot, payment, unlock);
         }
 
         private void Awake()
@@ -115,18 +115,18 @@ namespace ResortEmpire.UI
             _sunburst.rectTransform.Rotate(0f, 0f, -SunburstDegreesPerSecond * Time.unscaledDeltaTime);
         }
 
-        private void Display(BuildingPlot plot, bool affordable, Func<bool> unlock)
+        private void Display(BuildingPlot plot, PaymentKind payment, Action<Action> unlock)
         {
             var building = plot.BuildingPrefab;
             NeedType need = building.ServedNeed;
-            _unlock = () => { if (unlock != null && unlock()) Hide(); };
+            _unlock = () => unlock?.Invoke(Hide);
             _buildingName.text = plot.DisplayName;
             _building.sprite = building.GetComponent<SpriteRenderer>().sprite;
             _needIcon.sprite = needIcons != null ? needIcons.For(need) : null;
             _needIcon.enabled = _needIcon.sprite != null;
             _needText.text = $"New need: <b>{Need.DisplayName(need)}</b>";
-            _price.text = affordable ? $"<b>{plot.Price:N0}</b> coins" : $"<b>{plot.Price:N0}</b> coins, {NotEnoughCoinsLabel}";
-            _unlockButton.interactable = affordable;
+            _price.text = payment != PaymentKind.NotEnough ? $"<b>{plot.Price:N0}</b> coins" : $"<b>{plot.Price:N0}</b> coins, {NotEnoughCoinsLabel}";
+            _unlockButton.GetComponent<UIButton>().ShowPayment(payment);
 
             transform.SetAsLastSibling();
             gameObject.SetActive(true);

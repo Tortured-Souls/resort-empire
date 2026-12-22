@@ -138,6 +138,7 @@ MonoBehaviour:
   clickVolume: 1
   pressedScale: 0.95
   scaleSeconds: 0.06
+  gemSprite: {fileID: 21300000, guid: 1060e0035dee4d06b907cf4239a1e4c4, type: 3}
 --- !u!1 &9115768155508049606
 GameObject:
   m_ObjectHideFlags: 0

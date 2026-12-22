@@ -8,7 +8,7 @@ namespace ResortEmpire.UI
 {
     /// <summary>
     /// Popup for buying a <see cref="BuildingPlot"/>: shows the building name and price and
-    /// raises <see cref="BuyClicked"/>. The Buy button is disabled while the player cannot afford it.
+    /// raises <see cref="BuyClicked"/>. The Buy button shows how the player can pay, see <see cref="UIButton.ShowPayment"/>.
     /// </summary>
     public sealed class BuildingPurchasePanel : MonoBehaviour
     {
@@ -21,6 +21,9 @@ namespace ResortEmpire.UI
 
         /// <summary>Raised with the shown plot when the player confirms the purchase.</summary>
         public event Action<BuildingPlot> BuyClicked;
+
+        /// <summary>How the player can pay a price; set by the owner of the wallets. Without it nothing can be bought.</summary>
+        public Func<int, Payment> PaymentFor { get; set; }
 
         /// <summary>Plot currently shown, or null when the panel is hidden.</summary>
         public BuildingPlot Plot => _plot;
@@ -55,12 +58,12 @@ namespace ResortEmpire.UI
         {
             if (_plot == null) return;
 
-            bool affordable = _plot.State == PlotState.Available;
+            var payment = PaymentFor != null ? PaymentFor(_plot.Price).Kind : PaymentKind.NotEnough;
             title.text = _plot.DisplayName;
-            body.text = affordable
+            body.text = payment != PaymentKind.NotEnough
                 ? $"Buy for <b>{_plot.Price:N0}</b> coins?\nYou also get 1 new worker."
                 : $"You need <b>{_plot.Price:N0}</b> coins.";
-            buyButton.interactable = affordable;
+            buyButton.GetComponent<UIButton>().ShowPayment(payment);
         }
 
         public void Hide()

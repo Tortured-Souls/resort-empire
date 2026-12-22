@@ -24,6 +24,8 @@ namespace ResortEmpire.World
         }
 
         [SerializeField] private CoinWallet wallet;
+        [Tooltip("Gems that make up for missing coins. Found in the scene when left empty; the HUD adds it.")]
+        [SerializeField] private GemWallet gemWallet;
         [SerializeField] private BuildingPurchasePanel purchasePanel;
         [SerializeField] private WorkerAllocationPanel workerPanel;
         [Tooltip("Placed at the start of the game. All but the last one start with a worker.")]
@@ -86,9 +88,15 @@ namespace ResortEmpire.World
         /// </summary>
         public bool UpgradesAllowed => Allows(WaveAction.Upgrade);
 
-        /// <summary>True when <paramref name="building"/> can be upgraded right now.</summary>
-        public bool CanUpgrade(Building building) =>
-            building != null && Allows(WaveAction.Upgrade) && building.CanUpgrade && wallet != null && wallet.CanAfford(building.UpgradePrice);
+        /// <summary>
+        /// True when <paramref name="building"/> can be upgraded right now; without
+        /// <paramref name="useGems"/> only if the coins alone are enough.
+        /// </summary>
+        public bool CanUpgrade(Building building, bool useGems = false) =>
+            building != null && Allows(WaveAction.Upgrade) && building.CanUpgrade && PaymentFor(building.UpgradePrice).IsPossible(useGems);
+
+        /// <summary>How the player can pay <paramref name="price"/> right now: with coins, with gems too, or not at all.</summary>
+        public Payment PaymentFor(int price) => Payment.For(price, wallet, gemWallet);
 
         private bool Allows(WaveAction action) => WaveRules.Allows(_waveState, action);
 
@@ -100,7 +108,13 @@ namespace ResortEmpire.World
         private void OnEnable()
         {
             if (wallet != null) wallet.BalanceChanged += OnBalanceChanged;
-            if (purchasePanel != null) purchasePanel.BuyClicked += OnBuyClicked;
+            if (gemWallet != null) gemWallet.BalanceChanged += OnGemsChanged;
+            if (purchasePanel != null)
+            {
+                purchasePanel.BuyClicked += OnBuyClicked;
+                purchasePanel.PaymentFor = PaymentFor;
+            }
+
             if (workerPanel != null)
             {
                 workerPanel.MoveClicked += OnMoveClicked;
@@ -122,7 +136,13 @@ namespace ResortEmpire.World
         private void OnDisable()
         {
             if (wallet != null) wallet.BalanceChanged -= OnBalanceChanged;
-            if (purchasePanel != null) purchasePanel.BuyClicked -= OnBuyClicked;
+            if (gemWallet != null) gemWallet.BalanceChanged -= OnGemsChanged;
+            if (purchasePanel != null)
+            {
+                purchasePanel.BuyClicked -= OnBuyClicked;
+                purchasePanel.PaymentFor = null;
+            }
+
             if (workerPanel != null)
             {
                 workerPanel.MoveClicked -= OnMoveClicked;
@@ -143,6 +163,13 @@ namespace ResortEmpire.World
 
         private void Start()
         {
+            // Only now: the HUD adds the gem wallet in its Awake, which may run after OnEnable here.
+            if (gemWallet == null)
+            {
+                gemWallet = FindAnyObjectByType<GemWallet>();
+                if (gemWallet != null) gemWallet.BalanceChanged += OnGemsChanged;
+            }
+
             foreach (var start in startingBuildings)
             {
                 if (start.spot == null || start.prefab == null) continue;
@@ -274,14 +301,27 @@ namespace ResortEmpire.World
             if (Allows(WaveAction.Upgrade)) SuggestUpgrades();
         }
 
-        /// <summary>Buys <paramref name="plot"/>: pays, places the building and staffs it with a new worker.</summary>
-        public bool TryPurchase(BuildingPlot plot)
+        /// <summary>
+        /// Player action: buys <paramref name="plot"/>, after a confirmation if it takes gems, and then
+        /// runs <paramref name="bought"/>.
+        /// </summary>
+        public void Purchase(BuildingPlot plot, Action bought = null)
+        {
+            if (plot != null) GemPaymentPanel.Buy(PaymentFor(plot.Price), plot.DisplayName, useGems => TryPurchase(plot, useGems), bought);
+        }
+
+        /// <summary>
+        /// Buys <paramref name="plot"/>: pays, places the building and staffs it with a new worker.
+        /// Gems make up for missing coins only with <paramref name="useGems"/>, once the player agreed.
+        /// </summary>
+        public bool TryPurchase(BuildingPlot plot, bool useGems = false)
         {
             if (plot == null || !Allows(WaveAction.BuyPlot) || plot.State != PlotState.Available) return false;
-            if (wallet == null || !wallet.CanAfford(plot.Price)) return false;
+            var payment = PaymentFor(plot.Price);
+            if (wallet == null || !payment.IsPossible(useGems)) return false;
             if (!plot.TryBuild(out var building)) return false;
 
-            wallet.TrySpendCoins(plot.Price);
+            payment.TryPay(wallet, gemWallet);
             AddBuilding(building);
             // The new worker comes with the new building, which would otherwise start empty.
             building.SetWorker(true);
@@ -377,15 +417,18 @@ namespace ResortEmpire.World
             if (donor != null && TryMoveWorker(donor, target) && workerPanel != null) workerPanel.Refresh();
         }
 
-        /// <summary>Upgrades <paramref name="building"/> by one level and pays for it. Only in AWAITING_WAVE or UPGRADE.</summary>
-        public bool TryUpgrade(Building building)
+        /// <summary>
+        /// Upgrades <paramref name="building"/> by one level and pays for it. Only in AWAITING_WAVE or
+        /// UPGRADE. Gems make up for missing coins only with <paramref name="useGems"/>.
+        /// </summary>
+        public bool TryUpgrade(Building building, bool useGems = false)
         {
-            if (!CanUpgrade(building) || !_buildings.Contains(building)) return false;
+            if (wallet == null || !CanUpgrade(building, useGems) || !_buildings.Contains(building)) return false;
 
-            int price = building.UpgradePrice;
+            var payment = PaymentFor(building.UpgradePrice);
             // Paid only after the upgrade succeeded, so a failed one is never counted as spent.
-            if (!wallet.CanAfford(price) || !building.TryUpgrade()) return false;
-            wallet.TrySpendCoins(price);
+            if (!building.TryUpgrade()) return false;
+            payment.TryPay(wallet, gemWallet);
 
             BuildingUpgraded?.Invoke(building);
             Notifications.Show(building.DisplayName, $"Upgraded to level {building.Level}!");
@@ -405,28 +448,30 @@ namespace ResortEmpire.World
 
         /// <summary>
         /// True when the player can hire the manager of <paramref name="building"/> right now: between
-        /// waves, the building has none yet, there is one for its need and the player has the coins.
+        /// waves, the building has none yet, there is one for its need and the player has the coins,
+        /// with <paramref name="useGems"/> also when gems make up for the missing ones.
         /// </summary>
-        public bool CanHireManager(Building building)
+        public bool CanHireManager(Building building, bool useGems = false)
         {
             if (building == null || building.Manager != null || !Allows(WaveAction.HireManager)) return false;
             var manager = ManagerFor(building.ServedNeed);
-            return manager != null && wallet != null && wallet.CanAfford(manager.HirePrice);
+            return manager != null && PaymentFor(manager.HirePrice).IsPossible(useGems);
         }
 
         /// <summary>
         /// Hires the manager of <paramref name="building"/>: pays its price once and places it next to
         /// the worker; the building serves faster from now on (build document §5.3.2).
+        /// Gems make up for missing coins only with <paramref name="useGems"/>.
         /// </summary>
-        public bool TryHireManager(Building building)
+        public bool TryHireManager(Building building, bool useGems = false)
         {
-            if (!CanHireManager(building) || !_buildings.Contains(building)) return false;
+            if (wallet == null || !CanHireManager(building, useGems) || !_buildings.Contains(building)) return false;
 
-            int price = ManagerFor(building.ServedNeed).HirePrice;
+            var payment = PaymentFor(ManagerFor(building.ServedNeed).HirePrice);
             var manager = PlaceManager(building);
             if (manager == null) return false;
             // Paid only after the manager is in place, so a failed hire is never counted as spent.
-            wallet.TrySpendCoins(price);
+            payment.TryPay(wallet, gemWallet);
 
             ManagerHired?.Invoke(building);
             // The toast canvas lives in DontDestroyOnLoad, which only exists in Play mode.
@@ -491,7 +536,7 @@ namespace ResortEmpire.World
 
         private void OnBuyClicked(BuildingPlot plot)
         {
-            if (TryPurchase(plot)) purchasePanel.Hide();
+            Purchase(plot, purchasePanel.Hide);
         }
 
         private void OnMoveClicked(Building from, Building to)
@@ -500,19 +545,23 @@ namespace ResortEmpire.World
         }
 
         // Upgrade button of the building panel: hidden while upgrades are not allowed (during a
-        // wave), disabled without enough coins or at max level (SCRUM-166).
+        // wave), disabled at max level or when even gems do not cover the missing coins (SCRUM-166, 217).
         private WorkerAllocationPanel.UpgradeOffer UpgradeOfferFor(Building building)
         {
             if (building == null || !UpgradesAllowed) return WorkerAllocationPanel.UpgradeOffer.Hidden;
             if (!building.CanUpgrade) return WorkerAllocationPanel.UpgradeOffer.MaxLevel;
-            return CanUpgrade(building)
-                ? WorkerAllocationPanel.UpgradeOffer.Available
-                : WorkerAllocationPanel.UpgradeOffer.NotAffordable;
+            return PaymentFor(building.UpgradePrice).Kind switch
+            {
+                PaymentKind.Coins => WorkerAllocationPanel.UpgradeOffer.Available,
+                PaymentKind.CoinsAndGems => WorkerAllocationPanel.UpgradeOffer.AvailableWithGems,
+                _ => WorkerAllocationPanel.UpgradeOffer.NotAffordable
+            };
         }
 
         private void OnUpgradeClicked(Building building)
         {
-            if (TryUpgrade(building) && workerPanel != null) workerPanel.Refresh();
+            GemPaymentPanel.Buy(PaymentFor(building.UpgradePrice), $"{building.DisplayName}, level {building.Level + 1}",
+                useGems => TryUpgrade(building, useGems), workerPanel.Refresh);
         }
 
         // Hire button of the building panel: only between waves, like the upgrade button, and only
@@ -521,10 +570,14 @@ namespace ResortEmpire.World
         {
             if (building == null || !Allows(WaveAction.HireManager)) return WorkerAllocationPanel.ManagerOffer.Hidden;
             if (building.Manager != null) return WorkerAllocationPanel.ManagerOffer.Hired;
-            if (ManagerFor(building.ServedNeed) == null) return WorkerAllocationPanel.ManagerOffer.Hidden;
-            return CanHireManager(building)
-                ? WorkerAllocationPanel.ManagerOffer.Available
-                : WorkerAllocationPanel.ManagerOffer.NotAffordable;
+            var manager = ManagerFor(building.ServedNeed);
+            if (manager == null) return WorkerAllocationPanel.ManagerOffer.Hidden;
+            return PaymentFor(manager.HirePrice).Kind switch
+            {
+                PaymentKind.Coins => WorkerAllocationPanel.ManagerOffer.Available,
+                PaymentKind.CoinsAndGems => WorkerAllocationPanel.ManagerOffer.AvailableWithGems,
+                _ => WorkerAllocationPanel.ManagerOffer.NotAffordable
+            };
         }
 
         private Manager ManagerOf(Building building) =>
@@ -532,7 +585,10 @@ namespace ResortEmpire.World
 
         private void OnHireManagerClicked(Building building)
         {
-            if (TryHireManager(building) && workerPanel != null) workerPanel.Refresh();
+            var manager = ManagerFor(building.ServedNeed);
+            if (manager == null) return;
+            GemPaymentPanel.Buy(PaymentFor(manager.HirePrice), manager.DisplayName,
+                useGems => TryHireManager(building, useGems), workerPanel.Refresh);
         }
 
         private void OnBalanceChanged(int balance)
@@ -541,10 +597,12 @@ namespace ResortEmpire.World
             SuggestUpgrades();
         }
 
+        // Only the plots: an upgrade is suggested for coins alone, never to spend gems.
+        private void OnGemsChanged(int balance) => RefreshPlots();
+
         private void RefreshPlots()
         {
-            int coins = wallet != null ? wallet.Balance : 0;
-            foreach (var plot in plots) plot.Refresh(_completedWaves, coins);
+            foreach (var plot in plots) plot.Refresh(_completedWaves, PaymentFor(plot.Price).IsPossible(useGems: true));
 
             if (purchasePanel != null && purchasePanel.IsOpen) purchasePanel.Refresh();
         }

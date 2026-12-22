@@ -49,10 +49,19 @@ namespace ResortEmpire.UI
         public bool CanAfford(int amount) => amount <= balance;
 
         /// <summary>Spends coins if the balance is high enough. Returns false otherwise.</summary>
-        public bool TrySpendCoins(int amount)
+        public bool TrySpendCoins(int amount) => TrySpendCoins(amount, 0);
+
+        /// <summary>
+        /// Spends <paramref name="amount"/> from the balance and <paramref name="topUp"/> coins exchanged
+        /// for gems; what is left of the top-up stays in the balance. The balance changes only once, so
+        /// nobody sees the top-up as coins the player could spend on something else.
+        /// </summary>
+        public bool TrySpendCoins(int amount, int topUp)
         {
-            if (amount < 0 || amount > balance) return false;
-            SetBalance(balance - amount);
+            if (amount < 0 || topUp < 0) return false;
+            long rest = (long)balance + topUp - amount;
+            if (rest < 0) return false;
+            SetBalance((int)Math.Min(int.MaxValue, rest));
             if (amount > 0) CoinsSpent?.Invoke(amount);
             return true;
         }

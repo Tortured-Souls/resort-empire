@@ -19,7 +19,11 @@ namespace ResortEmpire.UI
         [SerializeField, Range(0.5f, 1f)] private float pressedScale = 0.95f;
         [SerializeField, Min(0.01f)] private float scaleSeconds = 0.06f;
 
+        [Tooltip("Face of the button while gems have to make up for missing coins (SCRUM-217).")]
+        [SerializeField] private Sprite gemSprite;
+
         private Button _button;
+        private Sprite _ownSprite;
         private Vector3 _baseScale;
         private Coroutine _routine;
 
@@ -36,6 +40,21 @@ namespace ResortEmpire.UI
         private void OnDestroy()
         {
             _button.onClick.RemoveListener(PlayClickSound);
+        }
+
+        /// <summary>
+        /// Shows how the player can pay for what the button buys: its own look with enough coins, the
+        /// color of gems when they have to make up for missing coins, disabled when even both are not enough.
+        /// </summary>
+        public void ShowPayment(PaymentKind payment)
+        {
+            // Not from Awake: the button may still be inactive when its owner fills it in.
+            var button = GetComponent<Button>();
+            button.interactable = payment != PaymentKind.NotEnough;
+            if (button.image == null) return;
+
+            if (_ownSprite == null) _ownSprite = button.image.sprite;
+            button.image.sprite = payment == PaymentKind.CoinsAndGems && gemSprite != null ? gemSprite : _ownSprite;
         }
 
         private void OnDisable()

@@ -19,6 +19,7 @@ namespace ResortEmpire.Tests
 
         private BuildingSystem _system;
         private CoinWallet _wallet;
+        private GemWallet _gems;
         private Manager _receptionist;
         private readonly List<Object> _created = new();
 
@@ -28,11 +29,13 @@ namespace ResortEmpire.Tests
             var go = new GameObject("Resort");
             _created.Add(go);
             _wallet = go.AddComponent<CoinWallet>();
+            _gems = go.AddComponent<GemWallet>();
             _system = go.AddComponent<BuildingSystem>();
             _receptionist = AssetDatabase.LoadAssetAtPath<Manager>(ReceptionistPath);
 
             var serialized = new SerializedObject(_system);
             serialized.FindProperty("wallet").objectReferenceValue = _wallet;
+            serialized.FindProperty("gemWallet").objectReferenceValue = _gems;
             var managers = serialized.FindProperty("managers");
             managers.arraySize = 1;
             managers.GetArrayElementAtIndex(0).objectReferenceValue = _receptionist;
@@ -77,6 +80,36 @@ namespace ResortEmpire.Tests
 
             Assert.AreEqual(_receptionist.HirePrice - 1, _wallet.Balance);
             Assert.IsNull(reception.Manager);
+        }
+
+        [Test]
+        public void Hire_WithGemsForTheMissingCoins_OnlyWhenAllowed()
+        {
+            var reception = CreateBuilding(NeedType.Rooms);
+            _wallet.SetBalance(_receptionist.HirePrice - 250);
+            _gems.SetBalance(4);
+
+            Assert.IsFalse(_system.TryHireManager(reception), "Never without the player's consent.");
+            Assert.AreEqual(4, _gems.Balance);
+
+            Assert.IsTrue(_system.TryHireManager(reception, useGems: true));
+            Assert.IsNotNull(reception.Manager);
+            Assert.AreEqual(1, _gems.Balance);
+            Assert.AreEqual(50, _wallet.Balance, "The rest of the third gem comes back.");
+        }
+
+        [Test]
+        public void Hire_WithTooFewGems_ChangesNothing()
+        {
+            var reception = CreateBuilding(NeedType.Rooms);
+            _wallet.SetBalance(_receptionist.HirePrice - 250);
+            _gems.SetBalance(2);
+
+            Assert.IsFalse(_system.TryHireManager(reception, useGems: true));
+
+            Assert.IsNull(reception.Manager);
+            Assert.AreEqual(2, _gems.Balance);
+            Assert.AreEqual(_receptionist.HirePrice - 250, _wallet.Balance);
         }
 
         [TestCase(WaveState.WaveIncoming)]
@@ -168,6 +201,7 @@ namespace ResortEmpire.Tests
         }
 
         [TestCase(Offer.Available, "Manager: 800 coins")]
+        [TestCase(Offer.AvailableWithGems, "Manager: gems & coins")]
         [TestCase(Offer.NotAffordable, "Manager: 800 coins")]
         [TestCase(Offer.Hired, "Manager hired")]
         [TestCase(Offer.Hidden, "")]
