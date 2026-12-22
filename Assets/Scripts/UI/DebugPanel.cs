@@ -16,6 +16,7 @@ namespace ResortEmpire.UI
         private const float Width = 280f;
         private const int CoinsStep = 1000;
         private const int EnergyStep = 5;
+        private const int GemsStep = 5;
         private static readonly float[] Speeds = { 1f, 3f, 10f };
         private const float ToggleAspect = 2.5f; // Width of the DEBUG button per unit of height.
         private const float FallbackHeight = 0.1f; // Share of the screen height without a Start Wave button.
@@ -24,6 +25,7 @@ namespace ResortEmpire.UI
         private BuildingSystem _buildings;
         private CoinWallet _coins;
         private EnergyWallet _energy;
+        private GemWallet _gems;
         private bool _open;
         private int _targetWave = 1;
         private bool _resetLevels;
@@ -125,6 +127,8 @@ namespace ResortEmpire.UI
             if (_coins != null && GUILayout.Button($"+{CoinsStep} coins")) _coins.AddCoins(CoinsStep);
             if (_energy == null) _energy = FindAnyObjectByType<EnergyWallet>(); // The HUD may add it late.
             if (_energy != null && GUILayout.Button($"+{EnergyStep} energy")) _energy.AddEnergy(EnergyStep);
+            if (_gems == null) _gems = FindAnyObjectByType<GemWallet>(); // The HUD adds it too.
+            if (_gems != null && GUILayout.Button($"+{GemsStep} gems")) _gems.AddGems(GemsStep);
             GUILayout.EndHorizontal();
 
             GUILayout.EndVertical();

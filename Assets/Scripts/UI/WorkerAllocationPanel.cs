@@ -29,10 +29,13 @@ namespace ResortEmpire.UI
             /// <summary>No button, e.g. during a wave.</summary>
             Hidden,
 
-            /// <summary>The player can pay for the next level.</summary>
+            /// <summary>The player can pay for the next level with coins.</summary>
             Available,
 
-            /// <summary>The next level costs more coins than the player has; the button is disabled.</summary>
+            /// <summary>The player can pay for the next level when gems make up for the missing coins.</summary>
+            AvailableWithGems,
+
+            /// <summary>The next level costs more than the player has, gems included; the button is disabled.</summary>
             NotAffordable,
 
             /// <summary>The building is at <see cref="Building.MaxLevel"/>; the button is disabled.</summary>
@@ -45,15 +48,21 @@ namespace ResortEmpire.UI
             /// <summary>No button: during a wave or when the building has no manager to hire.</summary>
             Hidden,
 
-            /// <summary>The player can pay for the manager.</summary>
+            /// <summary>The player can pay for the manager with coins.</summary>
             Available,
 
-            /// <summary>The manager costs more coins than the player has; the button is disabled.</summary>
+            /// <summary>The player can pay for the manager when gems make up for the missing coins.</summary>
+            AvailableWithGems,
+
+            /// <summary>The manager costs more than the player has, gems included; the button is disabled.</summary>
             NotAffordable,
 
             /// <summary>The building already has its manager; the disabled button says so.</summary>
             Hired
         }
+
+        // Stands for the price on a button that takes gems too; the exact amounts are in GemPaymentPanel.
+        private const string GemsAndCoins = "gems & coins";
 
         [SerializeField] private UITag status;
         [SerializeField] private Image buildingArt;
@@ -216,7 +225,12 @@ namespace ResortEmpire.UI
 
             if (!EnsureUpgradeButton()) return;
             _upgradeButton.gameObject.SetActive(true);
-            _upgradeButton.interactable = offer == UpgradeOffer.Available;
+            _upgradeButton.GetComponent<UIButton>().ShowPayment(offer switch
+            {
+                UpgradeOffer.Available => PaymentKind.Coins,
+                UpgradeOffer.AvailableWithGems => PaymentKind.CoinsAndGems,
+                _ => PaymentKind.NotEnough
+            });
             _upgradeLabel.text = UpgradeText(offer, _target.Level, _target.UpgradePrice);
         }
 
@@ -225,6 +239,7 @@ namespace ResortEmpire.UI
         {
             UpgradeOffer.MaxLevel => $"Max level {level}",
             UpgradeOffer.Hidden => string.Empty,
+            UpgradeOffer.AvailableWithGems => $"Level {level + 1}: {GemsAndCoins}",
             _ => $"Level {level + 1}: {price:N0} coins"
         };
 
@@ -265,10 +280,10 @@ namespace ResortEmpire.UI
             label = instance.GetComponentInChildren<TMP_Text>(true);
             if (label != null)
             {
-                // The column is narrower than a standalone button, so long prices shrink to fit.
+                // The column is narrower than a standalone button, so long labels shrink to fit; "Manager: gems & coins" needs a bit under 14.
                 label.enableAutoSizing = true;
                 label.fontSizeMax = label.fontSize;
-                label.fontSizeMin = Mathf.Min(14f, label.fontSize);
+                label.fontSizeMin = Mathf.Min(12f, label.fontSize);
             }
 
             button.onClick.AddListener(onClick);
@@ -277,7 +292,7 @@ namespace ResortEmpire.UI
 
         private void OnUpgrade()
         {
-            if (_target != null && _shownOffer == UpgradeOffer.Available) UpgradeClicked?.Invoke(_target);
+            if (_target != null && _shownOffer is UpgradeOffer.Available or UpgradeOffer.AvailableWithGems) UpgradeClicked?.Invoke(_target);
         }
 
         private void ShowHire(bool force = false)
@@ -295,7 +310,12 @@ namespace ResortEmpire.UI
 
             if (!EnsureHireButton()) return;
             _hireButton.gameObject.SetActive(true);
-            _hireButton.interactable = offer == ManagerOffer.Available;
+            _hireButton.GetComponent<UIButton>().ShowPayment(offer switch
+            {
+                ManagerOffer.Available => PaymentKind.Coins,
+                ManagerOffer.AvailableWithGems => PaymentKind.CoinsAndGems,
+                _ => PaymentKind.NotEnough
+            });
             _hireLabel.text = HireText(offer, manager.HirePrice);
         }
 
@@ -307,6 +327,7 @@ namespace ResortEmpire.UI
         {
             ManagerOffer.Hidden => string.Empty,
             ManagerOffer.Hired => "Manager hired",
+            ManagerOffer.AvailableWithGems => $"Manager: {GemsAndCoins}",
             _ => $"Manager: {price:N0} coins"
         };
 
@@ -316,7 +337,7 @@ namespace ResortEmpire.UI
 
         private void OnHire()
         {
-            if (_target != null && _shownManagerOffer == ManagerOffer.Available) HireManagerClicked?.Invoke(_target);
+            if (_target != null && _shownManagerOffer is ManagerOffer.Available or ManagerOffer.AvailableWithGems) HireManagerClicked?.Invoke(_target);
         }
 
         private UICard NextCard(int index)

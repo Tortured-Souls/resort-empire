@@ -11,10 +11,10 @@ namespace ResortEmpire.World
         /// <summary>The unlock wave has not been completed yet.</summary>
         Locked,
 
-        /// <summary>Unlocked by waves and the player has enough coins.</summary>
+        /// <summary>Unlocked by waves and the player can pay, with coins or with coins and gems.</summary>
         Available,
 
-        /// <summary>Unlocked by waves but the player does not have enough coins.</summary>
+        /// <summary>Unlocked by waves but the player does not have enough coins and gems.</summary>
         NotAffordable,
 
         /// <summary>Bought, the building stands on the spot.</summary>
@@ -100,14 +100,14 @@ namespace ResortEmpire.World
             marker.localPosition = _markerBase + Vector3.up * offset;
         }
 
-        /// <summary>Recomputes the state from progress and coins. Bought plots stay unlocked.</summary>
-        public void Refresh(int completedWaves, int coins)
+        /// <summary>Recomputes the state from progress and whether the player can pay. Bought plots stay unlocked.</summary>
+        public void Refresh(int completedWaves, bool affordable)
         {
             if (_state == PlotState.Unlocked) return;
 
             PlotState next = completedWaves < unlockAfterWave
                 ? PlotState.Locked
-                : coins >= price ? PlotState.Available : PlotState.NotAffordable;
+                : affordable ? PlotState.Available : PlotState.NotAffordable;
             SetState(next);
         }
 

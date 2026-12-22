@@ -24,6 +24,6 @@ namespace ResortEmpire.UI
         private void OnDisable() => buildingSystem.PlotUnlocked -= ShowUnlocked;
 
         private void ShowUnlocked(BuildingPlot plot) =>
-            BuildingUnlockedPanel.Show(plot, plot.State == PlotState.Available, () => buildingSystem.TryPurchase(plot));
+            BuildingUnlockedPanel.Show(plot, buildingSystem.PaymentFor(plot.Price).Kind, bought => buildingSystem.Purchase(plot, bought));
     }
 }
